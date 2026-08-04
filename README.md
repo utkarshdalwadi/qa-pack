@@ -31,10 +31,12 @@ npx skills add . --skill qa-release-call
 
 Alternatively, copy individual folders from `skills/` into the skill directory supported by your agent, such as `.agents/skills/`, `.codex/skills/`, `.claude/skills/`, or `.github/skills/`.
 
-After publishing, replace `<owner>/<repo>` with the repository slug:
+After the repository becomes public, install directly from GitHub:
 
 ```bash
-npx skills add <owner>/<repo> --skill qa-session-lead
+npx skills add utkarshdalwadi/qa-pack --skill qa-session-lead
+npx skills add utkarshdalwadi/qa-pack --skill qa-issue-report
+npx skills add utkarshdalwadi/qa-pack --skill qa-release-call
 ```
 
 These layouts are expected to work from the portable skill structure but remain unverified until exercised on each host. Record tested hosts and versions before the first public tag rather than claiming blanket compatibility.
