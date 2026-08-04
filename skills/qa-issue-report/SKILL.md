@@ -19,7 +19,9 @@ Use only OBSERVED and REPORTED actions in reproduction steps. Put any INFERRED c
 
 ## 2. Ask only outcome-changing questions
 
-Ask once for missing facts that affect triage:
+For a single vague observation, draft with unknowns, then ask exactly one outcome-changing follow-up—normally “Does this happen every time, intermittently, or only once?” Do not ask other questions in the same response.
+
+Consider:
 
 1. Reproducibility: every time, intermittent, or once
 2. Scope: one account/device or broader

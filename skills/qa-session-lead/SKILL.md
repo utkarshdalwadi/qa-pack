@@ -13,6 +13,7 @@ Confirm the target, environment, build, role, and authorization before interacti
 
 - Default to a test environment and synthetic data.
 - Do not charge money, message real users, delete data, change production state, bypass access controls, or perform another irreversible action without explicit, scoped approval.
+- When approval is missing or risk remains, offer a staging or sandbox run, synthetic data, a test payment method, or a reversible dry run.
 - Do not expose credentials, tokens, personal data, or customer-like screenshots in notes or external systems.
 - Stop if the target or permission boundary is unclear.
 
