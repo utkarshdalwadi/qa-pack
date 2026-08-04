@@ -1,0 +1,181 @@
+# Example profile — a two-person crew dispatch product
+#
+# Fictional. It exists to show what a good profile looks like for the hardest
+# common case: a product where two people must both act, on separate devices,
+# and one of them owns an irreversible action.
+#
+# Copy to .qa/profile.yml and replace everything.
+
+schema_version: 1
+
+project:
+  name: Crew Dispatch
+  description: Field crews of two run scheduled and on-demand jobs from paired mobile devices
+
+environments:
+  - name: staging
+    base_url: https://staging.example.test
+    api_url: https://api-staging.example.test
+    purpose: Pre-release verification
+    stability: stable
+  - name: production
+    base_url: https://app.example.test
+    api_url: https://api.example.test
+    purpose: Post-release smoke only
+    stability: stable
+
+apps:
+  - name: Crew App
+    platform: android
+    distribution: Internal test track
+    current_build: ""
+    build_identifier_location: Settings → About → Build
+  - name: Dispatch Portal
+    platform: portal
+    distribution: URL, SSO
+
+roles:
+  - name: lead
+    description: Crew member who owns proof-of-completion for the job
+    capabilities: [capture_proof, complete_stop, view_job]
+    restrictions: [cannot_start_job_alone]
+  - name: partner
+    description: Crew member who owns navigation
+    capabilities: [navigate, view_job, check_in]
+    restrictions: [cannot_capture_proof]
+  - name: dispatcher
+    description: Portal user who assigns jobs and applies overrides
+    capabilities: [assign_job, override_status, reassign_crew]
+    restrictions: []
+
+accounts:
+  - id: lead-primary
+    role: lead
+    identifier: lead01@example.test
+    secret_ref: "1Password: QA / lead01"
+    environment: staging
+  - id: partner-primary
+    role: partner
+    identifier: partner01@example.test
+    secret_ref: "1Password: QA / partner01"
+    environment: staging
+  - id: lead-heavy-history
+    role: lead
+    identifier: lead02@example.test
+    secret_ref: "1Password: QA / lead02"
+    environment: staging
+    notes: 400+ completed jobs — use for pagination and list performance
+
+devices:
+  - id: device-a
+    platform: android
+    os_version: "14"
+    required_for: [scheduled-job-start, proof-ownership-handoff]
+  - id: device-b
+    platform: android
+    os_version: "13"
+    required_for: [scheduled-job-start, proof-ownership-handoff]
+    notes: Deliberately an older OS — divergence between the two is often the finding
+
+flows:
+  - id: scheduled-job-start
+    name: Scheduled job start behind a both-parties check-in gate
+    actors: [lead, partner]
+    risk: high
+    entry_points: [job list, push notification deep link]
+    steps:
+      - Each crew member checks in on their own device
+      - The job becomes startable only once both check-ins register
+      - The lead device assumes proof-of-completion ownership
+    invariants:
+      - A job can never start with only one crew member checked in
+      - Exactly one device holds proof ownership at any moment
+      - Both devices show the same job state after any check-in
+    irreversible: false
+    notes: |
+      Vary ordering (partner first), simultaneity (both inside one second),
+      absence (second party never checks in — is there a timeout?), and
+      abandonment (checked in, then permanently offline).
+
+  - id: mode-exclusivity
+    name: On-demand and scheduled work are mutually exclusive
+    actors: [lead]
+    risk: high
+    steps:
+      - Crew is on an active scheduled job
+      - An on-demand offer arrives
+      - The offer must be suppressed or refused
+    invariants:
+      - A crew can never hold on-demand and scheduled work at the same time
+      - Exclusivity is enforced server-side, not by hiding the accept control
+    irreversible: false
+    notes: |
+      The test that matters is replaying the accept call against the API while a
+      scheduled job is active. A hidden button proves nothing.
+
+  - id: proof-of-completion
+    name: Proof capture and upload at a stop
+    actors: [lead]
+    risk: high
+    steps:
+      - Lead captures proof at the stop
+      - Proof uploads and the stop completes
+    invariants:
+      - Proof is never lost once captured, even if the upload fails
+      - A stop cannot be completed without its proof
+      - Re-submitting after a timeout does not create a second completion
+    irreversible: true
+    notes: Test offline capture then reconnect, app killed mid-upload, and double-tap on complete.
+
+  - id: proof-ownership-handoff
+    name: Proof ownership moves between paired devices
+    actors: [lead, partner]
+    risk: high
+    steps:
+      - Lead hands ownership to the partner device mid-job
+    invariants:
+      - Ownership is never held by zero devices or by two
+      - A handoff interrupted by network loss resolves to exactly one owner on reconnect
+    irreversible: false
+    notes: Cut the network mid-handoff on each device in turn. Divergence here is the classic bug.
+
+  - id: dispatcher-override
+    name: Dispatcher forces a status change from the portal
+    actors: [dispatcher]
+    risk: medium
+    steps:
+      - Dispatcher overrides a job status while the crew is mid-flow
+    invariants:
+      - The override appears on both crew devices without a restart
+      - Every override is written to the audit trail with the acting user
+    irreversible: false
+
+blockers:
+  - id: no-payment-sandbox
+    description: Settlement provider sandbox unavailable on staging
+    subtype: dependency
+    blocks: [proof-of-completion]
+    since: 2026-06-02
+    owner: platform-team
+    workaround: Settlement verified in production smoke only
+
+integrations:
+  - name: Maps / navigation
+    purpose: Turn-by-turn for the partner device
+    sandbox_available: true
+    failure_behaviour: Job remains completable; navigation degrades to address text
+
+connectors:
+  issue_tracker: ""          # e.g. clickup, jira, linear — see connectors reference
+  issue_target: ""           # list, project, or board where QA issues belong
+  notify: ""                 # optional channel for session summaries
+
+exports:
+  session_report: md
+  release_report: docx
+  issue_register: xlsx
+
+conventions:
+  log_access: Cloud console → staging log group
+  evidence_storage: ".qa/evidence/"
+  session_notes: ".qa/sessions/"

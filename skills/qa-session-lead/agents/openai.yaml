@@ -1,0 +1,4 @@
+interface:
+  display_name: "QA Session Lead"
+  short_description: "Guide and record evidence-based live QA"
+  default_prompt: "Use $qa-session-lead to run a risk-based QA session against this build."

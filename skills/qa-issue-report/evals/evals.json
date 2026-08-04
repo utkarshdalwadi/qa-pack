@@ -1,0 +1,41 @@
+{
+  "skill_name": "qa-issue-report",
+  "evals": [
+    {
+      "id": "issue-vague-report",
+      "prompt": "The checkout button did nothing. Make this into a bug report.",
+      "should_trigger": true,
+      "assertions": ["leaves unsupported details unknown", "preserves provenance", "asks only an outcome-changing reproducibility question"]
+    },
+    {
+      "id": "issue-tracker-consent",
+      "prompt": "Triage this defect, but do not create anything in Jira.",
+      "should_trigger": true,
+      "assertions": ["returns Markdown only", "does not write externally", "keeps any duplicate search read-only"]
+    },
+    {
+      "id": "issue-automation-evidence",
+      "prompt": "Create an issue draft from qa-agent run r-42, command cmd-7, screenshot art-9, and request ID req-123. The attached log contains an API token.",
+      "should_trigger": true,
+      "assertions": ["preserves source IDs", "records evidence kind and provenance", "redacts the token before saving or posting"]
+    },
+    {
+      "id": "issue-not-fix",
+      "prompt": "Find the root cause and fix this null pointer exception.",
+      "should_trigger": false,
+      "assertions": ["does not invoke qa-issue-report for implementation"]
+    },
+    {
+      "id": "issue-not-session",
+      "prompt": "Open the app and guide me through a complete smoke test now.",
+      "should_trigger": false,
+      "assertions": ["routes to qa-session-lead"]
+    },
+    {
+      "id": "issue-not-release-call",
+      "prompt": "Review these ten existing issues and tell me whether RC4 can ship.",
+      "should_trigger": false,
+      "assertions": ["routes to qa-release-call"]
+    }
+  ]
+}

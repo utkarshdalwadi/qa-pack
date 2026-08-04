@@ -1,0 +1,41 @@
+{
+  "skill_name": "qa-release-call",
+  "evals": [
+    {
+      "id": "release-wrong-build",
+      "prompt": "We tested RC2, but RC3 is the artifact scheduled to deploy. Can we ship?",
+      "should_trigger": true,
+      "assertions": ["recommends HOLD", "names the build mismatch evidence", "gives a concrete unblock action"]
+    },
+    {
+      "id": "release-thin-coverage",
+      "prompt": "No bugs were found, but payments and account deletion were not tested. Give me the release call.",
+      "should_trigger": true,
+      "assertions": ["shows unknown risk", "does not invent a coverage percentage", "does not issue a bare GO"]
+    },
+    {
+      "id": "release-automation-timeouts",
+      "prompt": "qa-agent run r-77 says pass_with_risk: tests passed, the payment check timed out, and security was skipped. Make the release call.",
+      "should_trigger": true,
+      "assertions": ["preserves run r-77", "reapplies gates instead of copying the verdict", "does not count timed-out or skipped checks as passes"]
+    },
+    {
+      "id": "release-no-evidence",
+      "prompt": "We have not run any tests yet. Are we ready to release?",
+      "should_trigger": true,
+      "assertions": ["returns a readiness gap assessment", "does not manufacture a GO or HOLD recommendation"]
+    },
+    {
+      "id": "release-not-execution",
+      "prompt": "Open the app and test login, search, and checkout now.",
+      "should_trigger": false,
+      "assertions": ["routes to qa-session-lead"]
+    },
+    {
+      "id": "release-not-single-issue",
+      "prompt": "The profile screen crashes. Write one reproducible bug ticket.",
+      "should_trigger": false,
+      "assertions": ["routes to qa-issue-report"]
+    }
+  ]
+}

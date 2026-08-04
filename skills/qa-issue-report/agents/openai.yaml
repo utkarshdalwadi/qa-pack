@@ -1,0 +1,4 @@
+interface:
+  display_name: "QA Issue Report"
+  short_description: "Turn observations into reproducible QA issues"
+  default_prompt: "Use $qa-issue-report to turn this observation into an evidence-based bug report."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "QA Release Call"
+  short_description: "Make an evidence-based release recommendation"
+  default_prompt: "Use $qa-release-call to assess these results and recommend GO, CONDITIONAL GO, or HOLD."
