@@ -94,12 +94,3 @@ go run github.com/agent-ecosystem/skill-validator/cmd/skill-validator@v0.5.0 che
 ```
 
 Release archives should be generated from a tagged repository revision rather than maintained as hand-built ZIP files.
-
-## Related work
-
-- [Agentic QE](https://github.com/proffesor-for-testing/agentic-qe) covers broad automated quality engineering, risk analysis, and exploratory-testing techniques.
-- [ScoutQA](https://github.com/github/awesome-copilot/tree/main/skills/scoutqa-test) demonstrates explicit execution tracking for asynchronous exploratory runs.
-- [OpenAI Agents Python final release review](https://github.com/openai/openai-agents-python/tree/main/.agents/skills/final-release-review) uses deterministic release gates and evidence-backed unblock actions.
-- [LambdaTest Agent Skills](https://github.com/LambdaTest/agent-skills) demonstrates repository-level validation and evaluation fixtures across a testing-skill catalog.
-
-QA Pack stays smaller and tool-independent: its scope is live testing discipline, human-directed sessions, issue evidence, and release decisions.
