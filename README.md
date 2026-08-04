@@ -27,9 +27,12 @@ From a local clone, install one or all skills with a compatible skills CLI:
 npx skills add . --skill qa-session-lead
 npx skills add . --skill qa-issue-report
 npx skills add . --skill qa-release-call
+
+# Or install all three for Codex and Claude Code:
+npx skills add . --skill '*' --agent codex claude-code -y --copy
 ```
 
-Alternatively, copy individual folders from `skills/` into the skill directory supported by your agent, such as `.agents/skills/`, `.codex/skills/`, `.claude/skills/`, or `.github/skills/`.
+Alternatively, copy individual folders from `skills/` into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code.
 
 After the repository becomes public, install directly from GitHub:
 
@@ -39,7 +42,18 @@ npx skills add utkarshdalwadi/qa-pack --skill qa-issue-report
 npx skills add utkarshdalwadi/qa-pack --skill qa-release-call
 ```
 
-These layouts are expected to work from the portable skill structure but remain unverified until exercised on each host. Record tested hosts and versions before the first public tag rather than claiming blanket compatibility.
+### Verified compatibility
+
+Tested on 2026-08-04:
+
+| Surface | Version | Result |
+|---|---|---|
+| `skills` CLI | 1.5.18 | Found and copied all three skills from a local clone. Installed copies matched source SHA-256 hashes. |
+| Codex CLI | 0.146.0 | Discovered `.agents/skills/` automatically and invoked `qa-release-call` from its description. |
+| Claude Code | 2.1.221 | Resolved `.claude/skills/qa-release-call` and produced the expected release gate. |
+| Private GitHub installer | Bundled Codex installer | Installed all three skills using existing, GitHub-path-scoped HTTPS credentials; normalized file contents matched the source. |
+
+GitHub Copilot, Gemini CLI, OpenCode, Antigravity, Cursor, and other hosts remain unverified. A layout advertised by the `skills` CLI is not treated as a host-level compatibility claim here.
 
 ## Project profile
 
