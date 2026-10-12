@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "project": "Replace with your product",
+  "root": ".",
+  "build": "Replace with exact tested artifact",
+  "environment": "staging",
+  "rollback": {"verified": false, "owner": "unassigned", "trigger": "", "mechanism": ""},
+  "checks": [
+    {
+      "id": "AUTH-LOGIN",
+      "title": "Test account can log in and log out",
+      "scope": "browser",
+      "critical": true,
+      "method": "browser",
+      "oracle": "Written acceptance criteria: authorized test user reaches home and loses access after logout",
+      "tags": ["smoke", "change", "acceptance", "release"]
+    },
+    {
+      "id": "PRIMARY-FLOW",
+      "title": "Replace with the primary product journey",
+      "scope": "browser",
+      "critical": true,
+      "method": "browser",
+      "oracle": "Replace with written expected result and side-effect invariant",
+      "tags": ["smoke", "change", "retest", "acceptance", "exploratory", "release"]
+    }
+  ]
+}

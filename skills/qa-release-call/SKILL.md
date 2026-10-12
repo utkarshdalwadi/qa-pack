@@ -28,7 +28,9 @@ Classify timed-out checks as blocked or inconclusive. Classify skipped checks as
 
 Do not calculate a coverage percentage unless a declared capability inventory provides a denominator. Otherwise list tested and unreached areas.
 
-Diff prior session records when available. Fewer findings alongside less coverage is not evidence of improvement.
+Validate structured session records with the installed `qa-session-lead/scripts/qa.py validate` when available; run its `report` command for a conservative initial gate, then independently review the evidence and context. Legacy records without declared critical inventory need a gap assessment. Structural validation never proves evidence authenticity.
+
+Check observation times, artifact provenance, expected behavior, target/build identity, role/environment consistency, contradictory results, and unresolved retries. Do not use an old PASS to conceal a newer FAIL. Missing artifacts or unsupported expectations are unverified. Diff prior session records when available. Fewer findings alongside less coverage is not evidence of improvement.
 
 ## 3. Apply deterministic gates
 
@@ -45,7 +47,7 @@ Recommend **CONDITIONAL GO** when no HOLD condition exists but open S2s, thin co
 
 Recommend **GO** when critical flows were verified, known defects are bounded and accepted, rollback is viable, and no material unknown remains.
 
-For every condition, name an owner and a pass/fail threshold. “Monitor closely” is not a condition.
+For every condition, name an owner and a pass/fail threshold. If an owner or acceptance is unknown, label it unassigned and keep the recommendation provisional; do not invent a person or treat a condition as accepted. “Monitor closely” is not a condition.
 
 Apply project or user quality-gate thresholds as declared. Do not loosen thresholds after seeing the results without recording the decision and owner.
 
@@ -84,3 +86,6 @@ Avoid:
 - Treating blocked or unreached checks as clean
 - Calling an unverified fix resolved
 - Blocking on speculative risk without concrete evidence
+
+
+State verified scopes separately: unit, API, browser, mobile, and specialist checks. A GO is limited to the declared product inventory and evidence; undiscovered paths and unsupported specialist coverage stay visible. Never claim universal tester replacement from a small successful run.

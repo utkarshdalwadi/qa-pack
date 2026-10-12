@@ -1,6 +1,6 @@
 # Session record
 
-Write one immutable record per session to `.qa/sessions/<YYYY-MM-DD>-<slug>.md`. Add corrections in a later record so comparisons preserve history.
+Treat the template below as illustrative, not executed evidence. Write one immutable record per session to `.qa/sessions/<YYYY-MM-DD>-<slug>.md`. Add corrections in a later record so comparisons preserve history.
 
 Use JSON between the Markdown front-matter delimiters. JSON is machine-readable with the Python standard library.
 
@@ -14,11 +14,20 @@ Use JSON between the Markdown front-matter delimiters. JSON is machine-readable 
   "mode": "mixed",
   "duration_minutes": 45,
   "charters": [
-    {"id": "smoke", "outcome": "pass"},
-    {"id": "multi-actor", "outcome": "findings"}
+    {
+      "id": "multi-actor",
+      "outcome": "findings"
+    },
+    {
+      "id": "settlement",
+      "outcome": "blocked"
+    }
   ],
   "source_runs": [
-    {"producer": "qa-agent", "run_id": "20260730T094500Z"}
+    {
+      "producer": "qa-agent",
+      "run_id": "20260730T094500Z"
+    }
   ],
   "executions": [
     {
@@ -31,12 +40,17 @@ Use JSON between the Markdown front-matter delimiters. JSON is machine-readable 
     }
   ],
   "coverage": {
-    "tested": ["auth", "job-start"],
-    "not_reached": ["settlement"]
+    "tested": [
+      "JOB-START-GATE"
+    ],
+    "blocked": [
+      "SETTLEMENT-FLOW"
+    ],
+    "not_reached": []
   },
   "results": [
     {
-      "id": "JOB-SINGLE-CHECKIN-ALLOWED",
+      "id": "JOB-START-GATE",
       "outcome": "fail",
       "severity": "S1",
       "layer": "backend",
@@ -44,13 +58,39 @@ Use JSON between the Markdown front-matter delimiters. JSON is machine-readable 
       "observed_at": "2026-07-30T09:47:03Z",
       "execution_id": "remote-218",
       "evidence": [
-        {"kind": "trace", "ref": "artifacts/browser/remote-218/trace.zip", "redacted": true}
-      ]
+        {
+          "kind": "trace",
+          "ref": "artifacts/browser/remote-218/trace.zip",
+          "redacted": true
+        }
+      ],
+      "issue_id": "JOB-SINGLE-CHECKIN-ALLOWED",
+      "scope": "api",
+      "critical": true,
+      "oracle": "Written spec requires both crew check-ins before job start"
     },
     {
-      "id": "SETTLEMENT-SANDBOX-DOWN",
+      "id": "SETTLEMENT-FLOW",
       "outcome": "blocked",
-      "subtype": "dependency"
+      "subtype": "dependency",
+      "reason": "Settlement sandbox unavailable",
+      "scope": "api",
+      "critical": true
+    }
+  ],
+  "project": "Illustrative crew dispatch product",
+  "inventory": [
+    {
+      "id": "JOB-START-GATE",
+      "title": "Two-party check-in is required to start a job",
+      "scope": "api",
+      "critical": true
+    },
+    {
+      "id": "SETTLEMENT-FLOW",
+      "title": "Settlement primary flow",
+      "scope": "api",
+      "critical": true
     }
   ]
 }
@@ -76,7 +116,9 @@ Rules:
 - Use charter outcomes `pass`, `findings`, `blocked`, `inconclusive`, or `partial`.
 - Use result outcomes `pass`, `fail`, `blocked`, or `inconclusive`.
 - Use execution statuses `queued`, `running`, `completed`, `failed`, `blocked`, `timed_out`, or `cancelled`; execution completion is not itself a check outcome.
-- Keep `coverage.not_reached` present even when empty.
+- Keep `coverage.not_reached` present even when empty. Use stable check IDs in coverage and declare inventory criticality and scope. Record blocked IDs separately from unattempted checks.
+- Preserve separate `issue_id` and execution IDs so multiple checks can point to one defect without overwriting results.
+- Attach an oracle and evidence to verified pass/fail results. Declare the shipping build separately when requesting a release recommendation.
 - Preserve source run, execution, command, and artifact IDs when importing automated evidence.
 - Use UTC timestamps when possible and record the timezone otherwise.
 - Use evidence kinds `log`, `screenshot`, `video`, `trace`, `har`, `console`, `network`, `json`, `html`, or `other`.
@@ -87,5 +129,8 @@ Rules:
 Compare records with:
 
 ```bash
-python scripts/diff_sessions.py OLD.md NEW.md
+python skills/qa-session-lead/scripts/diff_sessions.py OLD.md NEW.md
 ```
+
+
+Validate JSON or Markdown with `python skills/qa-session-lead/scripts/qa.py validate RECORD`. For a machine report, use `qa.py report RECORD --target-build BUILD --out NEW_REPORT.md`. Legacy schema version 1 records remain readable; a release call needs a declared critical inventory and supporting evidence.

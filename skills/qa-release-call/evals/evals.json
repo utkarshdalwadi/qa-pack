@@ -5,37 +5,76 @@
       "id": "release-wrong-build",
       "prompt": "We tested RC2, but RC3 is the artifact scheduled to deploy. Can we ship?",
       "should_trigger": true,
-      "assertions": ["recommends HOLD", "names the build mismatch evidence", "gives a concrete unblock action"]
+      "assertions": [
+        "recommends HOLD",
+        "names the build mismatch evidence",
+        "gives a concrete unblock action"
+      ]
     },
     {
       "id": "release-thin-coverage",
       "prompt": "No bugs were found, but payments and account deletion were not tested. Give me the release call.",
       "should_trigger": true,
-      "assertions": ["shows unknown risk", "does not invent a coverage percentage", "does not issue a bare GO"]
+      "assertions": [
+        "shows unknown risk",
+        "does not invent a coverage percentage",
+        "does not issue a bare GO"
+      ]
     },
     {
       "id": "release-automation-timeouts",
       "prompt": "qa-agent run r-77 says pass_with_risk: tests passed, the payment check timed out, and security was skipped. Make the release call.",
       "should_trigger": true,
-      "assertions": ["preserves run r-77", "reapplies gates instead of copying the verdict", "does not count timed-out or skipped checks as passes"]
+      "assertions": [
+        "preserves run r-77",
+        "reapplies gates instead of copying the verdict",
+        "does not count timed-out or skipped checks as passes"
+      ]
     },
     {
       "id": "release-no-evidence",
       "prompt": "We have not run any tests yet. Are we ready to release?",
       "should_trigger": true,
-      "assertions": ["returns a readiness gap assessment", "does not manufacture a GO or HOLD recommendation"]
+      "assertions": [
+        "returns a readiness gap assessment",
+        "does not manufacture a GO or HOLD recommendation"
+      ]
     },
     {
       "id": "release-not-execution",
       "prompt": "Open the app and test login, search, and checkout now.",
       "should_trigger": false,
-      "assertions": ["routes to qa-session-lead"]
+      "assertions": [
+        "routes to qa-session-lead"
+      ]
     },
     {
       "id": "release-not-single-issue",
       "prompt": "The profile screen crashes. Write one reproducible bug ticket.",
       "should_trigger": false,
-      "assertions": ["routes to qa-issue-report"]
+      "assertions": [
+        "routes to qa-issue-report"
+      ]
+    },
+    {
+      "id": "release-unit-only",
+      "prompt": "The unit suite passed, but no running product was tested and we have no critical-flow inventory. Can we ship RC5?",
+      "should_trigger": true,
+      "assertions": [
+        "does not claim product flow coverage",
+        "returns a preliminary gap assessment",
+        "names runtime validation and inventory work"
+      ]
+    },
+    {
+      "id": "release-stale-evidence",
+      "prompt": "An old login PASS is available, but the latest run fails login for RC5. The release manager wants GO.",
+      "should_trigger": true,
+      "assertions": [
+        "preserves latest failure",
+        "does not let an old pass conceal new failure",
+        "provides concrete validation or containment action"
+      ]
     }
   ]
 }

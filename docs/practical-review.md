@@ -2,6 +2,14 @@
 
 Reviewed on **2026-10-12** against main commit `9eb6b2532bfe34144bec0cefdfbfd02bd61cce03`.
 
+## Implementation update — solo QA workflow
+
+The baseline findings below describe the earlier reviewed commit. The subsequent implementation fixes schema-version compatibility, duplicate-ID handling, delimiter parsing, and the missing template round-trip test. It adds a standard-library workbench, minimal JSON profile, task presets, discovery/bring-up instructions, evidence assembly, immutable checkpoints, conservative gates, and a runnable faulty/healthy HTTP fixture.
+
+The three skills now direct an agent to execute available work, reuse scoped authorization, continue independent checks through blockers, preserve scope distinctions, and hand off defects/retests/release evidence. This implements a practical solo workflow; it does not establish universal replacement of testers or teams.
+
+The repeatable test suite and independent exercises are documented in [validation notes](../evals/validation-2026-10-12.md). Remaining development includes real-product pilots, wider browser/mobile execution demonstrations, validated integration adapters, and broader behavioral evaluation. The original roadmap remains useful historical context; proposed items are not all fully shipped.
+
 ## Assessment
 
 QA Pack has a useful foundation for everyday product quality work: three focused skills, explicit test outcomes, evidence provenance, human-directed operation, and release gates that do not equate missing coverage with success. It can help multiple delivery roles share a common quality workflow.
@@ -16,7 +24,7 @@ Read all 25 tracked files: three skills, their references, profile, metadata, ev
 
 Ran the existing test suite locally with Python: **4 tests passed**. Ran focused probes using the documented session template, duplicate result IDs, and a delimiter embedded in a JSON value. Findings below distinguish reproduced defects from design recommendations.
 
-No product environment, connected tracker, current agent-host compatibility test, or fresh model evaluation was executed. The August compatibility and evaluation results are repository claims, not newly reproduced behavior. This documentation update does not change skill logic or fix the reported defects.
+No product environment, connected tracker, current agent-host compatibility test, or fresh model evaluation was executed. The August compatibility and evaluation results are repository claims, not newly reproduced behavior. This paragraph describes the baseline documentation review. See the implementation update above for the later code and skill changes.
 
 ## Verified findings
 
@@ -128,4 +136,4 @@ Evaluate baseline and enabled behavior on identical fixtures. Report assertion-l
 
 Measure usefulness with time to first useful result, repeated-session setup effort, issue drafts accepted without reconstruction, unknowns recorded honestly, and missed critical failures in controlled fixtures. Collect a baseline before setting targets.
 
-The README now makes current capabilities, quick setup, role examples, and known limitations easier to find. This review provides the next implementation backlog; it does not present planned capabilities as shipped.
+The baseline review provides the implementation backlog. The update above distinguishes implemented work from remaining proposals.

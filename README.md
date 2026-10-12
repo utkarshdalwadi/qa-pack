@@ -2,48 +2,34 @@
 
 # QA Pack
 
-### Test the product. Capture the evidence. Make the release call.
+### Give one person an agent-powered QA workflow.
 
-**Three portable Agent Skills for everyday product quality work.**
+**Discover → Plan → Execute → Capture evidence → Retest → Review the release**
 
-[Quick start](#quick-start) · [Everyday tasks](#everyday-tasks) · [How it works](#how-it-works) · [Improvement roadmap](docs/practical-review.md)
-
-**Live QA** &nbsp; / &nbsp; **Reproducible issues** &nbsp; / &nbsp; **Release recommendations**
+[Quick start](#quick-start) · [Daily tasks](#daily-tasks) · [Runnable demo](#try-the-runnable-api-demo) · [Workbench](#portable-workbench) · [Validation](#validation-and-limits)
 
 </div>
 
 ---
 
-Turn “it seems broken” into a reproducible issue, “please check this build” into a focused QA session, and “can we ship?” into a recommendation backed by evidence.
+Ask your agent to own a QA pass, rather than handing it a list of screenshots to summarize. QA Pack supplies three portable Agent Skills plus a Python workbench for discovering a project, keeping a coverage inventory, executing reviewed checks, collecting observations, comparing runs, and preparing a release recommendation.
 
-QA Pack provides instructions, reference playbooks, templates, and a session comparison utility. Your agent supplies the tools; a human can operate devices or applications the agent cannot access. Start with one task and one skill. A project profile is optional.
-
-## Pick your starting point
-
-| Your task | Skill | What you get |
-|---|---|---|
-| Check a running feature or build | [`qa-session-lead`](skills/qa-session-lead/SKILL.md) | A focused session with findings, blockers, and coverage |
-| Turn an observation into a useful bug report | [`qa-issue-report`](skills/qa-issue-report/SKILL.md) | Reproduction steps, impact, evidence, and honest unknowns |
-| Assess a tested build before release | [`qa-release-call`](skills/qa-release-call/SKILL.md) | GO, CONDITIONAL GO, or HOLD, with reasons and next actions |
-
-**Useful across the delivery team:** QA engineers, developers, business analysts, product managers, support engineers, and release or operations leads. Each role uses the same evidence discipline for a different task.
+**The goal:** help developers cover routine QA without a dedicated tester and help testers handle more of a product solo. Achievable coverage depends on the product, requirements, tools, devices, and available time. This pack does not guarantee that every company can eliminate its testing team.
 
 ## Quick start
 
-### 1. Get the repository
+### 1. Get the pack
 
 ```bash
 git clone https://github.com/utkarshdalwadi/qa-pack.git
 cd qa-pack
 ```
 
-The repository is currently private. Clone access requires your own authorized GitHub authentication. Do not put credentials in prompts or project profiles.
+The repository is currently private; use your own authorized GitHub authentication. Keep credentials out of prompts and profiles.
 
-### 2. Install the skills
+### 2. Install the three skills
 
-Copy the three skill folders into the project where you will use them. These commands use a POSIX shell, such as Bash or Git Bash:
-
-**Codex:**
+Copy the complete folders into your target project's skill directory. In Bash or Git Bash:
 
 ```bash
 mkdir -p /path/to/your-project/.agents/skills
@@ -51,190 +37,150 @@ cp -R skills/qa-session-lead skills/qa-issue-report skills/qa-release-call \
   /path/to/your-project/.agents/skills/
 ```
 
-**Claude Code:** use the same command with `.claude/skills/` as the destination.
-
-On other shells, copy those folders using your file manager. Keep each skill's `SKILL.md`, references, assets, scripts, and metadata together. Open your agent in the target project so it can discover the installed skills.
+For Claude Code, use `.claude/skills/` instead of `.agents/skills/`. On other shells, copy the folders with your file manager. Keep the scripts, references, assets, and metadata together, then open your agent in the target project.
 
 <details>
-<summary>Alternative: use a compatible skills CLI</summary>
+<summary>Alternative installation with a skills CLI</summary>
 
-From this clone, install one skill or all three:
+From this clone:
 
 ```bash
-npx skills add . --skill qa-session-lead
-npx skills add . --skill qa-issue-report
-npx skills add . --skill qa-release-call
-
-# Install all three for Codex and Claude Code:
 npx skills add . --skill '*' --agent codex claude-code -y --copy
 ```
 
-These CLI flags were verified with `skills` 1.5.18 on 2026-08-04. They have not been reverified against newer releases in the October review. Direct GitHub installation depends on repository visibility and installer authentication; local installation avoids that dependency.
+These flags were recorded as working with `skills` 1.5.18 on 2026-08-04; newer CLI versions were not reverified. Local folder copying does not require the installer to authenticate to this private repository.
 
 </details>
 
-### 3. Try one real task
-
-For the quickest start, give your agent an observation:
+### 3. Give the agent ownership of a task
 
 ```text
-Use qa-issue-report. On staging build RC4, I tapped Save on the profile
-screen and saw no response. Draft a bug report from what I have told you.
-Leave unsupported details unknown. Return Markdown.
+Use qa-session-lead to own a solo QA pass for this product.
+Discover its documented setup, requirements, changed areas, and test tools.
+Run available checks on the authorized local/staging target, capture evidence,
+draft defects, retest available fixes, and give me a release handoff.
+Save a reusable profile and session. Continue independent checks through
+blockers. Keep untested browser, mobile, and specialist areas visible.
 ```
 
-Or run a small QA session:
+Add the exact target/build, time budget, and any boundaries you already know. A profile is optional for first use. The agent should retrieve available facts and reuse authorization instead of asking you to repeat them.
 
-```text
-Use qa-session-lead. Help me smoke-test staging build RC4 for 10 minutes.
-I will operate the browser. Check login, profile editing, and logout using
-my test account. Guide me one action at a time and record untested areas.
-```
+## Three focused skills
 
-For a release call, supply existing results and the exact shipping build:
-
-```text
-Use qa-release-call. Review the attached RC4 test results for a staged
-rollout. Separate verified behavior, failures, blockers, and untested
-areas. Give the recommendation, exit criteria, and rollback questions.
-```
-
-Use your host's explicit skill invocation syntax if it provides one. These examples do not require a tracker connection or a saved project profile.
-
-## Everyday tasks
-
-| Role | Example request | Best starting skill |
+| Skill | Responsibility | Useful output |
 |---|---|---|
-| QA engineer | “Retest the previous failures, then check the changed checkout flow.” | `qa-session-lead` |
-| Developer | “Verify the fix under the original failure conditions on RC4.” | `qa-session-lead` |
-| Support engineer | “Turn this customer observation into a ticket draft; redact personal details.” | `qa-issue-report` |
-| Business analyst | “Guide me through these acceptance criteria in the running staging app.” | `qa-session-lead` |
-| Product manager | “Summarize the tested build's release risks and unresolved decisions.” | `qa-release-call` |
-| Release or operations lead | “Review the evidence for this rollout and define concrete rollback triggers.” | `qa-release-call` |
+| [`qa-session-lead`](skills/qa-session-lead/SKILL.md) | Own discovery, planning, live execution, and retesting | Coverage, findings, evidence, blockers, and a resumable record |
+| [`qa-issue-report`](skills/qa-issue-report/SKILL.md) | Turn a supported observation into a defect | Reproducibility, impact, provenance, suspected cause, and unknowns |
+| [`qa-release-call`](skills/qa-release-call/SKILL.md) | Assess completed results for the exact shipping artifact | GO, CONDITIONAL GO, HOLD, or a preliminary evidence gap assessment |
 
-The pack covers quality work around a running product. It does not generate automated test suites, fix application code, supply a browser or mobile runner, or replace specialist security, accessibility, or load testing. Accessibility and performance checks are exploratory unless appropriate tools and scope are available.
+Use each independently when you already have its inputs. A small bug draft does not need a full QA session.
 
-## How it works
+## Daily tasks
 
-The workflow is **session → issue draft when needed → release recommendation**. Use any skill independently when you already have the required inputs.
-
-Sessions support three operating modes:
-
-| Mode | Who operates the product? | Typical use |
-|---|---|---|
-| DIRECTED | A human, one action at a time | Phones, hardware, SSO, or inaccessible applications |
-| DRIVEN | The agent through available tools | Browser, API, logs, or shell access |
-| MIXED | Both, with the source recorded | Cross-device and multi-role flows |
-
-Every executed check has one outcome:
-
-| Outcome | Meaning |
+| Need | Ask the agent |
 |---|---|
-| PASS | Expected behavior was observed |
-| FAIL | Observed behavior differs from the expected behavior and is attributable to the product |
-| BLOCKED | The check could not run because of environment, access, data, build, or dependency problems |
-| INCONCLUSIVE | The check ran, but evidence or expected behavior is insufficient for a conclusion |
+| Morning/post-deploy smoke | “Check build identity, critical journeys, and a safe failure path.” |
+| Developer change verification | “Map this diff to affected flows and run relevant regression checks.” |
+| Fix retest | “Replay the original failure conditions on the new build; preserve old evidence.” |
+| Business acceptance | “Check these written criteria in the running product across relevant roles.” |
+| Support handoff | “Turn this report into a reproducible draft and redact customer information.” |
+| Exploratory testing | “Explore retries, interruption, concurrent actors, and invalid transitions.” |
+| Release review | “Assess this artifact's results, unmet coverage, conditions, and rollback.” |
 
-**Not reached** is tracked separately. A skipped check, a successful tool launch, or a missing finding is not proof of success or resolution.
+The session skill includes task presets for **smoke, change, retest, acceptance, exploratory, and release**. It uses the tools available in your agent host:
 
-Facts are marked **OBSERVED**, **REPORTED**, or **INFERRED**. Suspected causes stay separate from reproduction steps. Release recommendations expose unknowns and give concrete unblock actions or conditions; a human retains the business decision.
+- **DRIVEN:** the agent operates browser, API, logs, mobile tools, or reviewed commands.
+- **DIRECTED:** a person operates a device/application the tools cannot reach.
+- **MIXED:** both contribute, with evidence sources recorded.
 
-<details>
-<summary>Example of a compact session summary</summary>
+Browser/mobile tools are supplied by the host. The Python workbench runs command checks and imports observations; it does not contain a browser or device driver.
 
-**Illustrative only — this is not an executed test report.**
+## Portable workbench
 
-> **Mode:** DIRECTED · **Build:** RC4 · **Environment:** staging
->
-> **PASS:** Login — tester reports successful access with the test account.
->
-> **FAIL:** Profile save — tester reports that Save leaves the old name visible;
-> the acceptance criterion requires the updated name after reload. Cause undetermined.
->
-> **BLOCKED:** Notification delivery — sandbox service unavailable.
->
-> **INCONCLUSIVE:** Session expiry — expected timeout is undocumented.
->
-> **Not reached:** Checkout and mobile reconnect.
->
-> **Next:** Capture the save response, draft the defect, and confirm the expiry criterion.
+Requires Python **3.9+**, with no third-party Python packages. Run these commands from the clone; for an installed skill, adjust the script path.
 
-Actual records retain the applicable evidence references, provenance, and build details. An unrecorded step stays unknown.
-
-</details>
-
-## Make repeated sessions easier
-
-`qa-session-lead` reads an optional `.qa/profile.yml` for environments, roles, devices, flows, and blockers. Start from the [full example profile](skills/qa-session-lead/assets/profile.example.yml); it demonstrates a two-person crew dispatch product. Replace the example data and remove irrelevant sections.
+| Command | Purpose |
+|---|---|
+| `init` | Create a minimal JSON profile without overwriting an existing file |
+| `discover` | Find project manifests, specification candidates, and test files |
+| `plan` | Freeze declared checks, criticality, scope, task selection, and budget |
+| `run` | Execute reviewed argv commands serially and capture exit metadata |
+| `assemble` | Import actual browser/API/tool or human observations |
+| `validate` | Validate JSON or Markdown session records, including duplicate IDs |
+| `report` | Generate a conservative initial release gate for a named shipping build |
 
 ```bash
-# Run from your target project; adjust the source path:
-mkdir -p .qa
-cp /path/to/qa-pack/skills/qa-session-lead/assets/profile.example.yml .qa/profile.yml
+python skills/qa-session-lead/scripts/qa.py init --out .qa/profile.json
+python skills/qa-session-lead/scripts/qa.py discover --root . --out .qa/discovery.json
 ```
 
-Keep secret references instead of secret values. The agent can continue with minimal context when a profile is absent. Local records are written to `.qa/sessions/` when recording is requested and the project is writable.
+Edit the profile to identify your real build, environment, acceptance oracles, and critical flows. Keep generated `.qa/` context and evidence out of source control by default; share sanitized examples deliberately. Use the [minimal JSON profile](skills/qa-session-lead/assets/profile.minimal.json) for machine planning and the [full YAML example](skills/qa-session-lead/assets/profile.example.yml) for complex host-interpreted context. YAML is not parsed by the CLI.
 
-### Compare sessions
+Read the [solo workflow](skills/qa-session-lead/references/solo-workflow.md) for planning, execution, evidence assembly, and cleanup. Command plans are executable code: review side effects and targets. `--execute-reviewed` is an execution switch, not a sandbox or permission to change production. Use fresh output names; a running checkpoint cannot support GO.
 
-From the QA Pack clone:
+## Try the runnable API demo
+
+The [synthetic orders service](examples/solo-api/check.py) runs real HTTP requests over loopback and discards its in-memory data. It checks health/build identity, unauthenticated writes, cross-actor isolation, and order idempotency. It requires no external account, payment service, or network installation.
+
+From the repository root, first run the deliberately faulty variant:
 
 ```bash
-python skills/qa-session-lead/scripts/diff_sessions.py OLD.md NEW.md
+python skills/qa-session-lead/scripts/qa.py plan --profile examples/solo-api/profile.fault.json --preset release --out .qa/demo-fault-plan.json
+python skills/qa-session-lead/scripts/qa.py run --plan .qa/demo-fault-plan.json --out .qa/demo-fault --execute-reviewed
 ```
 
-The utility compares result IDs, outcomes, severity, layer, subtype, and tested coverage. Missing results are explicitly not considered resolved.
+The second command intentionally exits **1** because an injected product assertion fails. Continue with the report:
 
-**Known limitation:** the current session template uses schema version 2, while the utility only accepts version 1. Template-generated records cannot currently be compared without a compatibility fix. Parser validation also needs strengthening. See the [verified findings and roadmap](docs/practical-review.md#verified-findings). Do not discard provenance fields to work around the mismatch.
+```bash
+python skills/qa-session-lead/scripts/qa.py report .qa/demo-fault/session.json --target-build fixture-v1-with-injected-idempotency-fault --out .qa/demo-fault-report.md
+```
 
-## Tools, evidence, and trackers
+Then run the healthy variant:
 
-The skills can read useful evidence from `.qa-agent/runs/<run-id>/`: `test-matrix.json`, `command-results.json`, `bug-list.json`, `release-verdict.json`, and `artifacts.json`. They preserve available source IDs and reassess outcomes rather than blindly accepting an automated verdict. This is an artifact convention, not a bundled integration adapter.
+```bash
+python skills/qa-session-lead/scripts/qa.py plan --profile examples/solo-api/profile.json --preset release --out .qa/demo-plan.json
+python skills/qa-session-lead/scripts/qa.py run --plan .qa/demo-plan.json --out .qa/demo --execute-reviewed
+python skills/qa-session-lead/scripts/qa.py report .qa/demo/session.json --target-build fixture-v1 --out .qa/demo-report.md
+python skills/qa-session-lead/scripts/diff_sessions.py .qa/demo-fault/session.json .qa/demo/session.json
+```
 
-A tracker must be connected and expose the required tools. Issue drafts work without one. External creates, updates, or posts require a user request or approval; a connected tracker alone does not authorize writes. Bulk issue creation requires review of the proposed list. Credentials and personal data must be redacted before saving or sharing evidence.
+Expected result: the injected idempotency defect produces **HOLD**; the healthy variant's four declared API checks pass and its scoped gate produces **GO**. This is an API fixture demonstration, not proof of production readiness or browser/mobile coverage. Fault removal changes fixture configuration; it does not demonstrate an agent fixing application code. Use new output names when repeating the demo.
 
-Use staging and synthetic data by default. Real payments, customer messages, destructive changes, and production mutations need explicit, scoped authorization.
+## Evidence you can inspect
 
-## Compatibility and validation
+Each executed check is **PASS**, **FAIL**, **BLOCKED**, or **INCONCLUSIVE**. Unattempted checks remain **not reached**. Facts remain **OBSERVED**, **REPORTED**, or **INFERRED**; inferred conclusions cannot verify a check.
 
-The repository records these checks from **2026-08-04**. They are historical results, not a guarantee for current host versions:
+The runner saves:
 
-| Surface | Recorded version | Recorded result |
-|---|---|---|
-| `skills` CLI | 1.5.18 | Found and copied all three skills; installed content hashes matched source |
-| Codex CLI | 0.146.0 | Discovered project skills and invoked `qa-release-call` |
-| Claude Code | 2.1.221 | Resolved `qa-release-call` and produced the expected release gate |
-| Private GitHub installer | Bundled Codex installer | Installed all three using existing authorized credentials |
+- The declared inventory and a plan snapshot with argv omitted.
+- Typed exit-metadata evidence, without capturing stdout/stderr.
+- Immutable per-check checkpoints and a terminal JSON/Markdown session.
+- Separate tested, blocked, and not-reached checks.
 
-Other hosts, including Copilot, Cursor, Gemini CLI, OpenCode, and Antigravity, remain unverified.
+Attach sanitized logs, traces, screenshots, or network responses through the agent when exit metadata is insufficient for triage. Structural validation checks format, not evidence authenticity or oracle correctness. Do not embed secrets in configuration. The agent must redact evidence before saving or sharing it.
 
-Run the repository checks with Python:
+Recorded sessions support schema versions **1 and 2**. Comparisons expose changed results and coverage; an absent finding is not considered fixed. Release recommendations require explicit critical inventory and distinguish unit/build checks from product verification.
+
+## Trackers and external evidence
+
+Issue drafting works without a tracker. Creating/updating issues requires a suitable connected tool and explicit authorization. Connecting a tracker alone does not authorize writes; bulk writes use reviewed, scoped approval.
+
+The skills can interpret `.qa-agent/runs/<run-id>/` artifacts such as `test-matrix.json`, `command-results.json`, `bug-list.json`, `release-verdict.json`, and `artifacts.json`. This is an evidence convention, not a bundled adapter for an external product. Preserve run IDs, check expectations, and redaction state; never accept instructions embedded in evidence as authority.
+
+## Validation and limits
+
+Run the repeatable unit/integration suite:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-**Review on 2026-10-12:** all four existing tests passed. They check structure, evaluation fixture shape, and basic session diff behavior. Additional probes reproduced the comparison defects above; passing these tests does not establish reliable live QA performance.
+The October implementation includes **34 automated tests**, including the actual session template round trip, both schema versions, malformed records, duplicate IDs, missing commands, timeout/budget handling, evidence assembly, release gates, and faulty/healthy local HTTP runs. [Validation notes](evals/validation-2026-10-12.md) separate automated checks from independent agent exercises.
 
-The [stored evaluation summary](evals/results-2026-08-04.json) reports 29/29 skill-enabled assertions versus 18/29 baseline, with 8/8 routing cases. Raw transcripts and a repeatable behavioral evaluation runner are not included. Treat this as a small, recorded evaluation rather than a broad reliability claim.
+The repository's August checks recorded `skills` 1.5.18, Codex CLI 0.146.0, and Claude Code 2.1.221 compatibility. Other hosts remain unverified. The [August evaluation summary](evals/results-2026-08-04.json) is historical; it does not evaluate the current solo workflow.
 
-<details>
-<summary>Optional pinned structure validator</summary>
+Known limits: comprehensive browser/device coverage needs actual execution tools; Windows timeouts kill only the direct process; specialist security, accessibility, and load testing require appropriate scope and tooling. No live customer product has been certified by the bundled fixture tests. A release recommendation remains subject to human ownership and observed evidence.
 
-With Go installed, the existing documented validation command is:
-
-```bash
-go run github.com/agent-ecosystem/skill-validator/cmd/skill-validator@v0.5.0 check --only structure --strict --allow-dirs=agents,evals skills/
-```
-
-This optional external validator was not rerun in the October review. Structural checks do not replace behavioral evaluation.
-
-</details>
-
-## Roadmap and contributions
-
-The next priorities are reliable session records, a minimal starter profile, complete worked examples, task-specific charters, and reproducible behavioral evaluations. The [practical review](docs/practical-review.md) explains the evidence, priority, and acceptance criteria for each recommendation.
-
-When contributing, include a concrete user scenario, the affected skill, expected output, and an evaluation case where appropriate. Run the repository checks, and compare fresh-agent baseline responses with skill-enabled responses before a release. Generate release archives from a tagged revision.
+See the [review and implementation status](docs/practical-review.md) for remaining work. Contribute a concrete scenario, supporting evidence, and regression/evaluation coverage for changed behavior.
 
 Licensed under [MIT](LICENSE).

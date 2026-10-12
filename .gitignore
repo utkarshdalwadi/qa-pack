@@ -3,3 +3,8 @@ __pycache__/
 .pytest_cache/
 dist/
 *.zip
+
+
+# Local QA context, runs and evidence stay out of source control by default.
+.qa/
+.qa-agent/

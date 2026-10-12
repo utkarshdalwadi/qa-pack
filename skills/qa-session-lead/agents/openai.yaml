@@ -1,4 +1,4 @@
 interface:
   display_name: "QA Session Lead"
-  short_description: "Guide and record evidence-based live QA"
-  default_prompt: "Use $qa-session-lead to run a risk-based QA session against this build."
+  short_description: "Own solo QA from discovery to evidence and retesting"
+  default_prompt: "Use $qa-session-lead to discover this product and complete a solo QA pass with evidence, retesting, and a release handoff."

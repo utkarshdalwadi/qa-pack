@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "project": "Synthetic orders HTTP service",
+  "root": ".",
+  "build": "fixture-v1-with-injected-idempotency-fault",
+  "environment": "local-isolated-fixture",
+  "rollback": {
+    "verified": true,
+    "owner": "fixture-runner",
+    "trigger": "Any declared contract assertion fails",
+    "mechanism": "Stop and discard the synthetic in-memory server; no persistent data"
+  },
+  "checks": [
+    {
+      "id": "API-HEALTH",
+      "title": "HTTP health and build identity",
+      "scope": "api",
+      "critical": true,
+      "method": "command",
+      "oracle": {
+        "type": "exit_code",
+        "pass_code": 0,
+        "product_fail_codes": [
+          1
+        ]
+      },
+      "argv": [
+        "python",
+        "examples/solo-api/check.py",
+        "--case",
+        "health",
+        "--fault",
+        "idempotency"
+      ],
+      "timeout_seconds": 10,
+      "severity_on_fail": "S2",
+      "layer": "backend",
+      "tags": [
+        "smoke",
+        "retest",
+        "acceptance",
+        "release"
+      ]
+    },
+    {
+      "id": "API-AUTH",
+      "title": "Unauthenticated writes rejected",
+      "scope": "api",
+      "critical": true,
+      "method": "command",
+      "oracle": {
+        "type": "exit_code",
+        "pass_code": 0,
+        "product_fail_codes": [
+          1
+        ]
+      },
+      "argv": [
+        "python",
+        "examples/solo-api/check.py",
+        "--case",
+        "auth",
+        "--fault",
+        "idempotency"
+      ],
+      "timeout_seconds": 10,
+      "severity_on_fail": "S1",
+      "layer": "backend",
+      "tags": [
+        "smoke",
+        "retest",
+        "acceptance",
+        "release"
+      ]
+    },
+    {
+      "id": "API-TENANT",
+      "title": "Cross-actor order read rejected",
+      "scope": "api",
+      "critical": true,
+      "method": "command",
+      "oracle": {
+        "type": "exit_code",
+        "pass_code": 0,
+        "product_fail_codes": [
+          1
+        ]
+      },
+      "argv": [
+        "python",
+        "examples/solo-api/check.py",
+        "--case",
+        "tenant",
+        "--fault",
+        "idempotency"
+      ],
+      "timeout_seconds": 10,
+      "severity_on_fail": "S1",
+      "layer": "backend",
+      "tags": [
+        "smoke",
+        "retest",
+        "acceptance",
+        "release"
+      ]
+    },
+    {
+      "id": "API-IDEMPOTENCY",
+      "title": "Retried order produces one side effect",
+      "scope": "api",
+      "critical": true,
+      "method": "command",
+      "oracle": {
+        "type": "exit_code",
+        "pass_code": 0,
+        "product_fail_codes": [
+          1
+        ]
+      },
+      "argv": [
+        "python",
+        "examples/solo-api/check.py",
+        "--case",
+        "idempotency",
+        "--fault",
+        "idempotency"
+      ],
+      "timeout_seconds": 10,
+      "severity_on_fail": "S1",
+      "layer": "backend",
+      "tags": [
+        "smoke",
+        "retest",
+        "acceptance",
+        "release"
+      ]
+    }
+  ]
+}

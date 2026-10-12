@@ -8,22 +8,15 @@ import json
 from pathlib import Path
 
 
-def load_record(path: Path) -> dict:
-    text = path.read_text(encoding="utf-8")
-    if not text.startswith("---"):
-        raise ValueError(f"{path}: missing JSON front matter")
-    try:
-        _, raw, _ = text.split("---", 2)
-        record = json.loads(raw)
-    except (ValueError, json.JSONDecodeError) as error:
-        raise ValueError(f"{path}: invalid JSON front matter: {error}") from error
-    if record.get("schema_version") != 1:
-        raise ValueError(f"{path}: unsupported schema_version")
-    return record
+# Work both as a standalone installed script and when imported by tests.
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from records import load_record, unique_items, validate_record
 
 
 def _by_id(record: dict) -> dict[str, dict]:
-    return {item["id"]: item for item in record.get("results", [])}
+    validate_record(record)
+    return unique_items(record.get("results", []), "results")
 
 
 def _items(values: set[str]) -> str:
@@ -53,6 +46,9 @@ def compare(old: dict, new: dict) -> str:
     return "\n".join(
         [
             "# Session diff",
+            f"Build: {old.get('build', 'unknown')} → {new.get('build', 'unknown')}",
+            f"Environment: {old.get('environment', 'unknown')} → {new.get('environment', 'unknown')}",
+            "Changed setup requires separate interpretation; a diff does not verify a fix.",
             "",
             "## New results",
             _items(new_ids - old_ids),
@@ -87,3 +83,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

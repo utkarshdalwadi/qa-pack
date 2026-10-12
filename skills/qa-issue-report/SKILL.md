@@ -19,7 +19,7 @@ Use only OBSERVED and REPORTED actions in reproduction steps. Put any INFERRED c
 
 ## 2. Ask only outcome-changing questions
 
-For a single vague observation, draft with unknowns, then ask exactly one outcome-changing follow-up—normally “Does this happen every time, intermittently, or only once?” Do not ask other questions in the same response.
+For a vague observation, draft with unknowns and ask at most one outcome-changing follow-up, normally about reproducibility. Ask none when the evidence is already sufficient. Retrieve facts through available authorized tools before asking a human to repeat them.
 
 Consider:
 
@@ -55,7 +55,7 @@ Keep severity separate from priority. Recommend priority only when release timin
 
 ## 5. Assign a stable ID
 
-Use `<AREA>-<DEFECT-SLUG>`, such as `PAY-DUPLICATE-ON-RETRY`.
+Use `<AREA>-<DEFECT-SLUG>`, such as `PAY-DUPLICATE-ON-RETRY`, within the project identity. Preserve separate check IDs and execution IDs. Link related checks to the stable defect ID; do not collapse repeated observations into one lost result.
 
 Search existing project records or the tracker before creating a new ID. Combine surfaces only when evidence points to the same root defect. Preserve separate IDs when ownership or cause differs.
 
@@ -96,6 +96,7 @@ For each evidence item, preserve its kind, reference, producer, provenance, and 
 
 For several findings, order by severity and then layer. Point out a likely shared cause before proposing multiple tickets.
 
-Read `references/connectors.md` before any tracker action. Search for the stable ID first. Create or update an external issue only when the user explicitly asked or confirmed. Show a bulk list and obtain approval before creating multiple issues. Never close issues.
+Read `references/connectors.md` before any tracker action. Search for the stable ID first. Create or update an external issue only when the user explicitly asked or confirmed. Show a bulk list before creating multiple issues; use existing explicit scoped bulk approval when present, otherwise obtain it. Do not ask again for approval already granted for that exact list and destination. Never close issues.
 
 Return Markdown when no suitable tracker is available or external writes were not requested.
+
