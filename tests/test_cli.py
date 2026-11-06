@@ -80,3 +80,61 @@ class CliTest(unittest.TestCase):
             finally:
                 if proc.poll() is None:
                     proc.kill();proc.wait()
+
+
+    def test_mixed_session_cli_retains_command_and_source_records(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); browser=root/'browser'; browser.mkdir()
+            sys.path.insert(0,str(ROOT/'skills/qa-session-lead/scripts'))
+            import qa
+            marker=root/'invoked'
+            profile={'schema_version':1,'project':'Mixed CLI','root':str(root),'build':'RC9','environment':'local',
+                     'rollback':{'verified':True,'owner':'fixture','trigger':'assertion failure','mechanism':'discard synthetic state'},
+                     'checks':[{'id':'COMMAND','title':'Command check','scope':'cli','critical':True,'method':'command','oracle':{'type':'exit_code'},'argv':[sys.executable,'-c',f'from pathlib import Path;Path({str(marker)!r}).write_text("once")'],'tags':['release']},
+                               {'id':'HOST','title':'Host observation','scope':'browser','critical':True,'method':'browser','oracle':'Synthetic fixture observed value matches expectation','tags':['release']}]}
+            plan=qa.make_plan(profile,'release',10); (root/'plan.json').write_text(json.dumps(plan))
+            source=qa.execute(plan,root/'commands')
+            original=(root/'commands/session.json').read_bytes(); before=marker.stat().st_mtime_ns
+            (browser/'observation.json').write_text('{"value":"expected","synthetic":true}')
+            results=[{'id':'HOST','build':'RC9','environment':'local','outcome':'pass','provenance':'observed','evidence':[{'kind':'json','ref':'observation.json','redacted':True}]}]
+            (root/'results.json').write_text(json.dumps(results))
+            script=ROOT/'skills/qa-session-lead/scripts/qa.py'
+            args=[sys.executable,str(script),'assemble','--plan',str(root/'plan.json'),'--base',str(root/'commands/session.json'),'--results',str(root/'results.json'),'--out',str(browser/'complete.json')]
+            combined=subprocess.run(args,text=True,capture_output=True)
+            self.assertEqual(0,combined.returncode,combined.stderr)
+            record=qa.load_record(browser/'complete.json')
+            self.assertEqual('GO',qa.recommendation(record,'RC9',browser)[0])
+            self.assertEqual(original,(root/'commands/session.json').read_bytes())
+            self.assertEqual(before,marker.stat().st_mtime_ns)
+            self.assertTrue((browser/record['source_records'][-1]['ref']).resolve().is_file())
+            self.assertEqual('blocked',record['result_history'][0]['result']['outcome'])
+            results[0]['id']='COMMAND'; (root/'results.json').write_text(json.dumps(results))
+            args[-1]=str(browser/'invalid.json')
+            failure=subprocess.run(args,text=True,capture_output=True)
+            self.assertEqual(2,failure.returncode)
+            self.assertFalse((browser/'invalid.json').exists())
+
+    def test_untouched_starter_cannot_be_planned_as_real_identity(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);script=ROOT/'skills/qa-session-lead/scripts/qa.py'
+            subprocess.run([sys.executable,str(script),'init','--out',str(root/'profile.json')],check=True,capture_output=True)
+            planned=subprocess.run([sys.executable,str(script),'plan','--profile',str(root/'profile.json'),'--out',str(root/'plan.json')],text=True,capture_output=True)
+            self.assertEqual(2,planned.returncode)
+            self.assertFalse((root/'plan.json').exists())
+
+
+    def test_report_rebases_evidence_to_destination_directory(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            sys.path.insert(0,str(ROOT/'skills/qa-session-lead/scripts'))
+            import qa
+            profile={'schema_version':1,'project':'Report paths','root':str(root),'build':'RC1','environment':'local',
+                     'checks':[{'id':'CHECK','title':'Contract check','scope':'cli','critical':True,'method':'command','oracle':{'type':'exit_code'},'argv':[sys.executable,'-c','pass'],'tags':['release']}]}
+            record=qa.execute(qa.make_plan(profile,'release',5),root/'run')
+            output=root/'archive/report.md'
+            process=subprocess.run([sys.executable,str(ROOT/'skills/qa-session-lead/scripts/qa.py'),'report',str(root/'run/session.json'),'--target-build','RC1','--out',str(output)],capture_output=True,text=True)
+            self.assertEqual(0,process.returncode,process.stderr)
+            evidence=record['results'][0]['evidence'][0]['ref']
+            expected=os.path.relpath(root/'run'/evidence,output.parent)
+            self.assertIn('`'+expected+'`',output.read_text())
+            self.assertTrue((output.parent/expected).resolve().is_file())

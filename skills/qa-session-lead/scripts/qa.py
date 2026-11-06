@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 import shutil
 import signal
 import subprocess
@@ -14,9 +15,27 @@ import sys
 import time
 
 from records import SCOPES, load_record, unique_items, validate_record
+from diagnostics import collect_diagnostics, validate_diagnostic_specs
+from session_merge import merge_session
 
 PRESETS = {'smoke', 'change', 'retest', 'acceptance', 'exploratory', 'release'}
 SKIP = {'.git', '.qa', '.qa-agent', 'node_modules', '.venv', 'venv', '__pycache__', 'build', 'dist', 'bin', 'obj'}
+
+
+class RunInterrupted(BaseException):
+    def __init__(self, signum):
+        self.signum = signum
+
+
+def execute_cli(plan, out):
+    """Let process cleanup run when a host stops the CLI with SIGTERM."""
+    def interrupt(signum, _frame):
+        raise RunInterrupted(signum)
+    previous = signal.signal(signal.SIGTERM, interrupt)
+    try:
+        return execute(plan, out)
+    finally:
+        signal.signal(signal.SIGTERM, previous)
 
 
 def now():
@@ -76,7 +95,7 @@ def validate_profile(profile):
     if not isinstance(profile, dict) or type(profile.get('schema_version')) is not int or profile.get('schema_version') != 1:
         raise ValueError('profile requires schema_version 1')
     for key in ('project', 'build', 'environment'):
-        if not isinstance(profile.get(key), str) or not profile[key].strip():
+        if not isinstance(profile.get(key), str) or not profile[key].strip() or profile[key].lower().startswith('replace with'):
             raise ValueError(f'profile requires {key}')
     root = profile.get('root', '.')
     if not isinstance(root, str):
@@ -101,6 +120,7 @@ def validate_profile(profile):
             raise ValueError('invalid severity_on_fail')
         if item.get('layer', 'undetermined') not in ('app', 'backend', 'portal', 'environment', 'data', 'undetermined'):
             raise ValueError('invalid layer')
+        validate_diagnostic_specs(item.get('diagnostic_artifacts'))
         if item['method'] == 'command':
             argv = item.get('argv')
             if not isinstance(argv, list) or not argv or any(not isinstance(x, str) or not x for x in argv):
@@ -136,7 +156,7 @@ def make_plan(profile, preset, budget):
     return {'schema_version': 1, 'created_at': now(), 'project': profile['project'], 'build': profile['build'],
             'environment': profile['environment'], 'root': str(root), 'preset': preset, 'budget_seconds': budget,
             'rollback': profile.get('rollback', {'verified': False, 'owner': 'unassigned'}), 'checks': checks,
-            'warning': 'Review argv, targets, credentials and side effects before execution. This runner is not a sandbox.'}
+            'warning': 'Presets filter declared tags; release selects all checks. Selected critical checks run first. Review argv, targets, credentials and side effects before execution. This runner is not a sandbox.'}
 
 
 def validate_plan(plan):
@@ -203,7 +223,8 @@ def execute(plan, out):
     started = now()
     deadline = time.monotonic() + plan['budget_seconds']
     results, not_reached, tested, blocked = [], [], [], []
-    for check in plan['checks']:
+    ordered = sorted(plan['checks'], key=lambda c: (not c['selected'], not c['critical']))
+    for check in ordered:
         key = check['id']
         if not check['selected'] or time.monotonic() >= deadline:
             not_reached.append(key)
@@ -215,12 +236,19 @@ def execute(plan, out):
             result.update(outcome='blocked', subtype='dependency', reason=f'{check["method"]} check needs an agent tool or human observation; CLI cannot execute it')
             blocked.append(key)
         else:
+            command_started = time.time()
             meta = run_process(check['argv'], check['cwd'], min(check.get('timeout_seconds', 60), max(0.001, deadline - time.monotonic())))
             artifact_name = hashlib.sha256(key.encode()).hexdigest()[:20] + '.json'
             artifact = 'evidence/' + artifact_name
             write_json(out / artifact, {'check_id': key, 'producer': 'qa-pack-command', 'observed_at': result['observed_at'],
                                         'redacted': True, 'output_policy': 'stdout and stderr were not captured; metadata only', **meta})
             result['evidence'] = [{'kind': 'json', 'ref': artifact, 'producer': 'qa-pack-command', 'redacted': True}]
+            if check.get('diagnostic_artifacts'):
+                diagnostic = collect_diagnostics(check['diagnostic_artifacts'], project_root=plan['root'],
+                    output_dir=out / 'evidence' / 'diagnostics' / artifact_name[:-5],
+                    evidence_root=out, started_at=command_started)
+                result['evidence'].extend(diagnostic['evidence'])
+                result['diagnostics'] = diagnostic['diagnostics']
             if meta['status'] in ('unavailable', 'timed_out'):
                 result.update(outcome='blocked', subtype='dependency', reason=meta['status'])
                 blocked.append(key)
@@ -265,6 +293,11 @@ def assemble(plan, observations):
         for field in ('scope', 'critical'):
             if field in observation and observation[field] != check[field]:
                 raise ValueError('observation scope/critical status differs from plan')
+        for field in ('build', 'environment'):
+            if field in observation and observation[field] != plan[field]:
+                raise ValueError(f'observation {field} differs from plan')
+        if 'oracle' in observation and observation['oracle'] != check['oracle']:
+            raise ValueError('observation oracle differs from plan')
         result = dict(observation)
         result.update(scope=check['scope'], critical=check['critical'], oracle=check['oracle'], title=check['title'])
         results.append(result)
@@ -301,10 +334,17 @@ def recommendation(record, target_build, evidence_root=None):
         reasons.append('Execution is not complete; resume missing checks and freeze a terminal record.')
     if any(e.get('status') in ('queued', 'running') for e in record.get('executions', [])):
         reasons.append('A declared source execution is still running; await its terminal result.')
+    execution_ids = {e['id'] for e in record.get('executions', [])}
     for key in critical:
         if results.get(key, {}).get('outcome') != 'pass':
             reasons.append(f'Critical check {key} is not verified; execute it against its declared oracle.')
     for result in results.values():
+        if result.get('outcome') in ('pass', 'fail') and result.get('provenance') not in ('observed', 'reported'):
+            reasons.append(f'{result["id"]} lacks observed or reported provenance; verify its source.')
+        if result.get('execution_id') is not None and result['execution_id'] not in execution_ids:
+            reasons.append(f'{result["id"]} refers to an undeclared source execution; establish its terminal status.')
+        if result.get('outcome') == 'fail' and not result.get('severity'):
+            reasons.append(f'{result["id"]} has no failure severity; triage its impact before release review.')
         if result.get('outcome') == 'fail' and result.get('severity') == 'S1':
             reasons.append(f'S1 {result["id"]} remains open; fix or contain it and retest.')
         if result.get('outcome') in ('pass', 'fail') and (not result.get('evidence') or not result.get('oracle')):
@@ -312,7 +352,7 @@ def recommendation(record, target_build, evidence_root=None):
         if evidence_root is not None:
             for artifact in result.get('evidence', []):
                 ref = artifact['ref']
-                if ref.startswith(('https://', 'http://', 'tool:', 'mcp:')) or not (Path(evidence_root) / ref).is_file():
+                if ref.startswith(('https://', 'http://', 'tool:', 'mcp:')) or not (Path(evidence_root) / ref).resolve().is_file():
                     reasons.append(f'{result["id"]} evidence cannot be inspected locally; materialize or verify the artifact before release review.')
         if any(x.get('redacted') is not True for x in result.get('evidence', [])):
             reasons.append(f'{result["id"]} evidence is not cleared for sharing; redact it.')
@@ -330,7 +370,7 @@ def recommendation(record, target_build, evidence_root=None):
     return 'GO', ['All declared checks passed for this artifact and scope; use human release authority and declared rollback controls.']
 
 
-def render(record, target_build=None, evidence_root=None):
+def render(record, target_build=None, evidence_root=None, display_root=None):
     validate_record(record)
     lines = ['# QA session', '', f'Build: {record.get("build", "unknown")} | Environment: {record.get("environment", "unknown")}', '',
              '## Results', '', '| Check | Scope | Outcome | Reason |', '|---|---|---|---|']
@@ -338,13 +378,27 @@ def render(record, target_build=None, evidence_root=None):
         return str(x).replace('|', '\\|').replace('\n', ' ')
     for item in record.get('results', []):
         lines.append('| ' + ' | '.join(cell(item.get(k, 'unknown')) for k in ('id', 'scope', 'outcome', 'reason')) + ' |')
+    lines += ['', '## Evidence', '']
+    for item in record.get('results', []):
+        for artifact in item.get('evidence', []):
+            ref = artifact['ref']
+            if evidence_root is not None and display_root is not None and not (urlsplit(ref).scheme and not Path(ref).drive):
+                source = (Path(evidence_root) / ref).resolve()
+                try:
+                    ref = os.path.relpath(source, Path(display_root).resolve())
+                except ValueError:
+                    ref = str(source)
+            lines.append(f'- {cell(item["id"])}: {cell(artifact["kind"])} `{cell(ref)}`')
+        for diagnostic in item.get('diagnostics', []):
+            if diagnostic.get('status') != 'collected':
+                lines.append(f'- {cell(item["id"])} diagnostic: {cell(diagnostic.get("status"))} — {cell(diagnostic.get("reason", ""))}')
     lines += ['', '## Coverage', '', 'Tested: ' + ', '.join(record.get('coverage', {}).get('tested', [])),
               'Blocked: ' + ', '.join(record.get('coverage', {}).get('blocked', [])),
               'Not reached: ' + ', '.join(record.get('coverage', {}).get('not_reached', [])), '',
               'Coverage is limited to declared checks. Unit/API results do not establish browser, mobile, accessibility, or security coverage.']
     if target_build is not None:
         verdict, reasons = recommendation(record, target_build, evidence_root)
-        lines += ['', '## Release recommendation', '', '**' + verdict + '**', ''] + ['- ' + x for x in reasons]
+        lines += ['', '## Declared-check gate', '', '**' + verdict + '**', 'Release review pending: this gate evaluates the declared checks, not the complete product.', ''] + ['- ' + x for x in reasons]
         lines += ['', 'A recommendation does not deploy, approve risk, close tickets, or prove undiscovered product paths.']
     return '\n'.join(lines) + '\n'
 
@@ -354,8 +408,8 @@ def main():
     commands = parser.add_subparsers(dest='action', required=True)
     init = commands.add_parser('init'); init.add_argument('--out', required=True)
     discover = commands.add_parser('discover'); discover.add_argument('--root', default='.'); discover.add_argument('--out', required=True)
-    plan = commands.add_parser('plan'); plan.add_argument('--profile', required=True); plan.add_argument('--preset', choices=sorted(PRESETS), default='smoke'); plan.add_argument('--budget-seconds', type=float, default=600); plan.add_argument('--out', required=True)
-    collect = commands.add_parser('assemble'); collect.add_argument('--plan', required=True); collect.add_argument('--results', required=True); collect.add_argument('--out', required=True)
+    plan = commands.add_parser('plan'); plan.add_argument('--profile', required=True); plan.add_argument('--preset', choices=sorted(PRESETS), default='smoke', help='Filter checks by matching tags; release selects all declared checks.'); plan.add_argument('--budget-seconds', type=float, default=600); plan.add_argument('--out', required=True)
+    collect = commands.add_parser('assemble'); collect.add_argument('--plan', required=True); collect.add_argument('--results', required=True); collect.add_argument('--out', required=True); collect.add_argument('--base', help='Continue a completed session, replacing only blocked placeholders and retaining evidence/history.')
     run = commands.add_parser('run'); run.add_argument('--plan', required=True); run.add_argument('--out', required=True); run.add_argument('--execute-reviewed', action='store_true')
     report = commands.add_parser('report'); report.add_argument('record'); report.add_argument('--target-build', required=True); report.add_argument('--out', required=True)
     validate = commands.add_parser('validate'); validate.add_argument('record')
@@ -363,17 +417,35 @@ def main():
     try:
         if args.action == 'init':
             write_json(args.out, read_json(Path(__file__).resolve().parents[1] / 'assets/profile.minimal.json'))
+            print(f'Wrote {args.out}. Replace starter identity and expectations, then plan command checks or assemble host-tool observations.')
         elif args.action == 'discover':
-            write_json(args.out, inventory(args.root))
+            discovered = inventory(args.root)
+            write_json(args.out, discovered)
+            print(f'Wrote {args.out}: {len(discovered["manifests"])} manifests and {len(discovered["test_candidates"])} test candidates; inspect them before planning.')
         elif args.action == 'plan':
-            write_json(args.out, make_plan(read_json(args.profile), args.preset, args.budget_seconds))
+            planned = make_plan(read_json(args.profile), args.preset, args.budget_seconds)
+            write_json(args.out, planned)
+            print(f'Wrote {args.out}: {sum(c["selected"] for c in planned["checks"])} of {len(planned["checks"])} checks selected; critical selected checks execute first.')
         elif args.action == 'assemble':
-            write_json(args.out, assemble(read_json(args.plan), read_json(args.results)))
+            plan_data = read_json(args.plan)
+            observations = read_json(args.results)
+            validate_plan(plan_data)
+            if args.base:
+                output_root = Path(args.out).resolve().parent
+                record = merge_session(plan_data, load_record(args.base), observations,
+                    base_root=Path(args.base).resolve().parent,
+                    incoming_root=output_root, output_root=output_root)
+                record['source_records'][-1]['ref'] = os.path.relpath(Path(args.base).resolve(), output_root)
+            else:
+                record = assemble(plan_data, observations)
+            write_json(args.out, record)
+            print(f'Wrote {args.out}: {len(record["results"])} results; {len(record["coverage"]["not_reached"])} not reached.')
         elif args.action == 'run':
             if not args.execute_reviewed:
                 raise ValueError('review the plan and supply --execute-reviewed; it can execute code and change state')
-            record = execute(read_json(args.plan), args.out)
-            print(f'Wrote {args.out}/session.md')
+            record = execute_cli(read_json(args.plan), args.out)
+            counts = {status: sum(r['outcome'] == status for r in record['results']) for status in ('pass', 'fail', 'blocked', 'inconclusive')}
+            print(f'Wrote {args.out}/session.md: {counts}; {len(record["coverage"]["not_reached"])} not reached. Use host tools and assemble --base for blocked browser/API checks.')
             outcomes = {r['outcome'] for r in record['results']}
             return 1 if 'fail' in outcomes else 2 if outcomes & {'blocked', 'inconclusive'} or record['coverage']['not_reached'] else 0
         elif args.action == 'validate':
@@ -381,11 +453,15 @@ def main():
             print('Valid record')
         else:
             record = load_record(args.record)
-            text = render(record, args.target_build, Path(args.record).resolve().parent)
+            text = render(record, args.target_build, Path(args.record).resolve().parent, Path(args.out).resolve().parent)
             path = Path(args.out); path.parent.mkdir(parents=True, exist_ok=True)
             with path.open('x', encoding='utf-8') as stream:
                 stream.write(text)
+            print(f'Wrote {args.out}. Declared-check gate only; complete the release review before shipping.')
         return 0
+    except RunInterrupted as error:
+        print('Terminated; process stopped. Preserve checkpoints and resume into a fresh run directory.', file=sys.stderr)
+        return 128 + error.signum
     except KeyboardInterrupt:
         print('Interrupted; process stopped. Preserve checkpoints and resume into a fresh run directory.', file=sys.stderr)
         return 130

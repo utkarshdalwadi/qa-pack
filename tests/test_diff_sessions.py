@@ -52,6 +52,18 @@ class DiffSessionsTest(unittest.TestCase):
             path.write_text(f"---\n{json.dumps(record)}\n---\n# Session\n", encoding="utf-8")
             self.assertEqual(diff_sessions.load_record(path), record)
 
+    def test_same_outcome_does_not_hide_weakened_expectation_or_role_change(self):
+        old={'schema_version':1,'results':[{'id':'AUTH','outcome':'pass','scope':'browser','role':'admin','oracle':'Revoked tokens reject direct writes','evidence':[{'kind':'log','ref':'old.log','redacted':True,'producer':'api-runner'}]}]}
+        new={'schema_version':1,'results':[{'id':'AUTH','outcome':'pass','scope':'browser','role':'viewer','oracle':'Button hidden','evidence':[{'kind':'log','ref':'new.log','redacted':True,'producer':'human-note'}]}]}
+        report=diff_sessions.compare(old,new)
+        self.assertIn('## Comparability changes',report)
+        self.assertIn('Revoked tokens reject direct writes',report)
+        self.assertIn('Button hidden',report)
+        self.assertIn('role:',report)
+        self.assertIn('evidence producers:',report)
+        self.assertIn('## Changed results\n- None',report)
+
 
 if __name__ == "__main__":
     unittest.main()
+

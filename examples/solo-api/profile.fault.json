@@ -30,7 +30,9 @@
         "--case",
         "health",
         "--fault",
-        "idempotency"
+        "idempotency",
+        "--report",
+        ".qa/fixture-reports/fault-api-health.json"
       ],
       "timeout_seconds": 10,
       "severity_on_fail": "S2",
@@ -40,6 +42,13 @@
         "retest",
         "acceptance",
         "release"
+      ],
+      "diagnostic_artifacts": [
+        {
+          "path": ".qa/fixture-reports/fault-api-health.json",
+          "kind": "json",
+          "sanitized": true
+        }
       ]
     },
     {
@@ -61,7 +70,9 @@
         "--case",
         "auth",
         "--fault",
-        "idempotency"
+        "idempotency",
+        "--report",
+        ".qa/fixture-reports/fault-api-auth.json"
       ],
       "timeout_seconds": 10,
       "severity_on_fail": "S1",
@@ -71,6 +82,13 @@
         "retest",
         "acceptance",
         "release"
+      ],
+      "diagnostic_artifacts": [
+        {
+          "path": ".qa/fixture-reports/fault-api-auth.json",
+          "kind": "json",
+          "sanitized": true
+        }
       ]
     },
     {
@@ -92,7 +110,9 @@
         "--case",
         "tenant",
         "--fault",
-        "idempotency"
+        "idempotency",
+        "--report",
+        ".qa/fixture-reports/fault-api-tenant.json"
       ],
       "timeout_seconds": 10,
       "severity_on_fail": "S1",
@@ -102,6 +122,13 @@
         "retest",
         "acceptance",
         "release"
+      ],
+      "diagnostic_artifacts": [
+        {
+          "path": ".qa/fixture-reports/fault-api-tenant.json",
+          "kind": "json",
+          "sanitized": true
+        }
       ]
     },
     {
@@ -123,7 +150,9 @@
         "--case",
         "idempotency",
         "--fault",
-        "idempotency"
+        "idempotency",
+        "--report",
+        ".qa/fixture-reports/fault-api-idempotency.json"
       ],
       "timeout_seconds": 10,
       "severity_on_fail": "S1",
@@ -133,6 +162,13 @@
         "retest",
         "acceptance",
         "release"
+      ],
+      "diagnostic_artifacts": [
+        {
+          "path": ".qa/fixture-reports/fault-api-idempotency.json",
+          "kind": "json",
+          "sanitized": true
+        }
       ]
     }
   ]

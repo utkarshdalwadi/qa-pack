@@ -53,6 +53,9 @@ def validate_record(record):
                 raise ValueError('inventory checks require critical boolean and scope')
     result_items = unique_items(record.get('results', []), 'results')
     for item in result_items.values():
+        for field in ('build', 'environment'):
+            if field in item and field in record and item[field] != record[field]:
+                raise ValueError(f'{item["id"]}: result {field} differs from session')
         if 'provenance' in item and item['provenance'] not in ('observed', 'reported', 'inferred'):
             raise ValueError(f'{item["id"]}: invalid provenance')
         if item.get('outcome') in ('pass', 'fail') and item.get('provenance') == 'inferred':
@@ -77,8 +80,8 @@ def validate_record(record):
                 raise ValueError(f'{item["id"]}: evidence redacted state must be boolean')
     if 'execution_state' in record and record['execution_state'] not in EXECUTION_STATES:
         raise ValueError('invalid execution_state')
-    if 'executions' in record:
-        executions = unique_items(record['executions'], 'executions')
+    if 'executions' in record or version == 2:
+        executions = unique_items(record.get('executions', []), 'executions')
         for execution in executions.values():
             if execution.get('status') not in EXECUTION_STATES:
                 raise ValueError('invalid execution status')

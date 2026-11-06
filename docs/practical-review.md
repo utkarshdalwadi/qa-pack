@@ -1,4 +1,6 @@
-# Practical review and improvement roadmap
+# Historical baseline review — retired
+
+> **Historical document, not the current backlog.** The assessment and findings below describe an earlier revision. Their present-tense statements, test counts, and proposed work do not describe the current product. Start with the [current product review](product-review-2026-11-06.md) and [usage guide](usage.md). Earlier findings are preserved here for traceability.
 
 Reviewed on **2026-10-12** against main commit `9eb6b2532bfe34144bec0cefdfbfd02bd61cce03`.
 
@@ -10,7 +12,7 @@ The three skills now direct an agent to execute available work, reuse scoped aut
 
 The repeatable test suite and independent exercises are documented in [validation notes](../evals/validation-2026-10-12.md). Remaining development includes real-product pilots, wider browser/mobile execution demonstrations, validated integration adapters, and broader behavioral evaluation. The original roadmap remains useful historical context; proposed items are not all fully shipped.
 
-## Assessment
+## Baseline assessment (historical)
 
 QA Pack has a useful foundation for everyday product quality work: three focused skills, explicit test outcomes, evidence provenance, human-directed operation, and release gates that do not equate missing coverage with success. It can help multiple delivery roles share a common quality workflow.
 
@@ -26,7 +28,7 @@ Ran the existing test suite locally with Python: **4 tests passed**. Ran focused
 
 No product environment, connected tracker, current agent-host compatibility test, or fresh model evaluation was executed. The August compatibility and evaluation results are repository claims, not newly reproduced behavior. This paragraph describes the baseline documentation review. See the implementation update above for the later code and skill changes.
 
-## Verified findings
+## Findings verified against the baseline (historical)
 
 | Priority | Finding | Evidence | Effect | Required improvement |
 |---|---|---|---|---|
@@ -50,7 +52,7 @@ Further risks found by code inspection, not separately reproduced: the loader as
 - Tracker writes are explicit; redaction and irreversible-action boundaries are built into the instructions.
 - References are loaded as needed, keeping the core instructions relatively small.
 
-## Prioritized improvements
+## Original proposed improvements (historical)
 
 These are proposed changes, not implemented features. P0 restores a broken core workflow; P1 makes everyday use dependable; P2 broadens adoption after that foundation works.
 

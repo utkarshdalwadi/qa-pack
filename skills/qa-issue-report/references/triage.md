@@ -2,7 +2,7 @@
 
 ## Layer questions
 
-Run only checks that are authorized and practical.
+Run only checks that are authorized and practical. Validate the request inputs and applicable contract before attributing an incorrect API response to the backend; a wrong client request can produce a correctly handled but unexpected response.
 
 | Question | Signal |
 |---|---|
@@ -32,3 +32,4 @@ Ask:
 5. Is there a safe workaround?
 
 Use the highest concrete impact supported by evidence. Do not increase severity because the symptom looks dramatic or decrease it because the fix appears easy.
+

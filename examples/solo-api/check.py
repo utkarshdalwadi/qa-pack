@@ -7,6 +7,7 @@ This fixture does not represent a production product or browser coverage.
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+from pathlib import Path
 import threading
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -64,7 +65,9 @@ def handler(fault):
     return Orders
 
 
-def verify(case, fault):
+def verify(case, fault, details=None):
+    details = details if details is not None else {}
+    details.update(case=case, configured_fault=fault)
     service = ThreadingHTTPServer(('127.0.0.1', 0), handler(fault))
     thread = threading.Thread(target=service.serve_forever, daemon=True)
     thread.start()
@@ -95,7 +98,11 @@ def verify(case, fault):
         elif case == 'idempotency':
             _, first = call('/orders', 'alpha', 'POST')
             _, second = call('/orders', 'alpha', 'POST')
-            assert first['id'] == second['id'], 'Repeated keyed request must produce exactly one order'
+            details.update(expected={'same_response_id': True, 'stored_orders': 1, 'key_mappings': 1},
+                           actual={'same_response_id': first['id'] == second['id'],
+                                   'stored_orders': len(service.RequestHandlerClass.store),
+                                   'key_mappings': len(service.RequestHandlerClass.keys)})
+            assert details['actual'] == details['expected'], 'Keyed retry must return one ID and retain one stored order and key mapping'
     finally:
         service.shutdown()
         service.server_close()
@@ -106,14 +113,25 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--case', choices=['health', 'auth', 'tenant', 'idempotency'], required=True)
     p.add_argument('--fault', choices=['none', 'tenant', 'idempotency'], default='none')
+    p.add_argument('--report', help='Write a synthetic, sanitized JSON assertion report')
     args = p.parse_args()
+    details = {}
     try:
-        verify(args.case, args.fault)
+        verify(args.case, args.fault, details)
+        details['outcome'] = 'pass'
         print('Assertion passed')
         raise SystemExit(0)
     except AssertionError as error:
+        details.update(outcome='fail', assertion=str(error))
         print(str(error))
         raise SystemExit(1)
     except Exception:
+        details.update(outcome='inconclusive', reason='Execution error; no product attribution')
         print('Execution error; no product attribution')
         raise SystemExit(2)
+
+    finally:
+        if args.report:
+            report = Path(args.report)
+            report.parent.mkdir(parents=True, exist_ok=True)
+            report.write_text(json.dumps(details, indent=2) + '\n', encoding='utf-8')

@@ -25,7 +25,7 @@ Inspect repository instructions, relevant code changes, specs, existing tests, r
 
 Build a declared check inventory with stable IDs, expected behavior, affected roles, scope, and criticality. Include discovered surfaces outside the initial profile. Never treat a generated inventory as proof of exhaustive coverage. Track change-to-check and acceptance-to-check relationships. Automate repeatable safe checks through existing tools and retain targeted manual exploration for uncovered behavior.
 
-Use `scripts/qa.py` for `init`, `discover`, `plan`, `run`, `assemble`, `validate`, and `report`; use `scripts/diff_sessions.py` to compare records. Create new output files/directories so records stay immutable. Review code and side effects before invoking command plans; `--execute-reviewed` is an execution switch, not new authorization. The CLI is not a sandbox and cannot itself run browser/mobile checks.
+Use `scripts/qa.py` for `init`, `discover`, `plan`, `run`, `assemble`, `validate`, and `report`; use `assemble --base` to add new observations to a completed command session without rerunning completed checks; use `scripts/diff_sessions.py` to compare records. Create new output files/directories so records stay immutable. Review code and side effects before invoking command plans; `--execute-reviewed` is an execution switch, not new authorization. The CLI is not a sandbox and cannot itself run browser/mobile checks.
 
 ## 3. Set the operating mode
 
@@ -41,7 +41,7 @@ Read `.qa/profile.json` and/or `.qa/profile.yml` when present. JSON supplies the
 
 If it is missing, continue with the minimum context: product, environment, role, and what changed. For repeated or solo QA work, save a minimal `.qa/profile.json` from [profile.minimal.json](assets/profile.minimal.json) when recording reusable context is authorized. Keep [profile.example.yml](assets/profile.example.yml) as the optional complex example. Never copy placeholder expectations into verified results.
 
-Look for the newest record in `.qa/sessions/`; do not maintain a mutable previous-run pointer. Start with a regression charter when a prior finding or critical flow needs verification.
+Look for the newest exact session in `.qa/runs/*/session.json` or older `.qa/sessions/` records; do not maintain a mutable previous-run pointer. Start with a regression charter when a prior finding or critical flow needs verification.
 
 When `.qa-agent/runs/` exists, select an exact completed run ID or the newest completed run and read only the useful artifacts: `test-matrix.json`, `command-results.json`, `bug-list.json`, `release-verdict.json`, and `artifacts.json`. Preserve run, command, and artifact IDs. Treat the generated verdict as input evidence and apply this skill's outcome rules independently.
 
@@ -49,9 +49,9 @@ When `.qa-agent/runs/` exists, select an exact completed run ID or the newest co
 
 Rank candidate areas using:
 
-`blast radius × irreversibility × traffic share`
+`impact, irreversibility, change uncertainty, exposure, and current evidence gaps`
 
-Use the factors comparatively; do not invent a numerical score without project data. Put payments, permissions, destructive actions, and critical state transitions ahead of cosmetics. Read `references/capability-matrix.md` when the product surface is not already clear.
+Use these factors comparatively; do not invent a numerical score without project data. Keep rare catastrophic permission, money, and settlement paths ahead of cosmetic high-traffic work. Put payments, permissions, destructive actions, and critical state transitions ahead of cosmetics. Read `references/capability-matrix.md` when the product surface is not already clear.
 
 State the proposed order so the user can override business assumptions.
 
@@ -86,7 +86,7 @@ Prefer, in order:
 5. The stated user goal
 6. A common convention, labeled as a usability expectation
 
-Do not invent expected behavior. When evidence cannot establish whether the result is wrong, classify it as INCONCLUSIVE and name the decision needed.
+Record the oracle source/version and exact applicable claim. Investigate conflicts between a criterion, current behavior, prior build, and product copy; the hierarchy is not permission to ignore an obsolete or contradicted source. A prior build may contain an existing defect. When evidence cannot establish whether the result is wrong, classify it as INCONCLUSIVE and name the decision needed.
 
 ## 8. Record outcomes and provenance
 

@@ -1,10 +1,12 @@
-# Example profile — a two-person crew dispatch product
+# Optional agent context — a two-person crew dispatch product
 #
 # Fictional. It exists to show what a good profile looks like for the hardest
 # common case: a product where two people must both act, on separate devices,
 # and one of them owns an irreversible action.
 #
-# Copy to .qa/profile.yml and replace everything.
+# This file is prose-like context for the agent; the Python CLI does not parse it.
+# Use profile.minimal.json for the executable check inventory.
+# Copy to .qa/profile.yml only when these additional notes help, and replace examples.
 
 schema_version: 1
 
@@ -17,11 +19,6 @@ environments:
     base_url: https://staging.example.test
     api_url: https://api-staging.example.test
     purpose: Pre-release verification
-    stability: stable
-  - name: production
-    base_url: https://app.example.test
-    api_url: https://api.example.test
-    purpose: Post-release smoke only
     stability: stable
 
 apps:
@@ -157,7 +154,7 @@ blockers:
     blocks: [proof-of-completion]
     since: 2026-06-02
     owner: platform-team
-    workaround: Settlement verified in production smoke only
+    workaround: Use a local settlement stub for partial checks; real provider behavior remains blocked
 
 integrations:
   - name: Maps / navigation
@@ -165,17 +162,13 @@ integrations:
     sandbox_available: true
     failure_behaviour: Job remains completable; navigation degrades to address text
 
+# Optional tracker context; no connector is bundled and this does not authorize writes.
 connectors:
   issue_tracker: ""          # e.g. clickup, jira, linear — see connectors reference
   issue_target: ""           # list, project, or board where QA issues belong
-  notify: ""                 # optional channel for session summaries
-
-exports:
-  session_report: md
-  release_report: docx
-  issue_register: xlsx
 
 conventions:
   log_access: Cloud console → staging log group
   evidence_storage: ".qa/evidence/"
   session_notes: ".qa/sessions/"
+

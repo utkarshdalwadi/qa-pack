@@ -28,7 +28,9 @@
         "python",
         "examples/solo-api/check.py",
         "--case",
-        "health"
+        "health",
+        "--report",
+        ".qa/fixture-reports/healthy-api-health.json"
       ],
       "timeout_seconds": 10,
       "severity_on_fail": "S2",
@@ -38,6 +40,13 @@
         "retest",
         "acceptance",
         "release"
+      ],
+      "diagnostic_artifacts": [
+        {
+          "path": ".qa/fixture-reports/healthy-api-health.json",
+          "kind": "json",
+          "sanitized": true
+        }
       ]
     },
     {
@@ -57,7 +66,9 @@
         "python",
         "examples/solo-api/check.py",
         "--case",
-        "auth"
+        "auth",
+        "--report",
+        ".qa/fixture-reports/healthy-api-auth.json"
       ],
       "timeout_seconds": 10,
       "severity_on_fail": "S1",
@@ -67,6 +78,13 @@
         "retest",
         "acceptance",
         "release"
+      ],
+      "diagnostic_artifacts": [
+        {
+          "path": ".qa/fixture-reports/healthy-api-auth.json",
+          "kind": "json",
+          "sanitized": true
+        }
       ]
     },
     {
@@ -86,7 +104,9 @@
         "python",
         "examples/solo-api/check.py",
         "--case",
-        "tenant"
+        "tenant",
+        "--report",
+        ".qa/fixture-reports/healthy-api-tenant.json"
       ],
       "timeout_seconds": 10,
       "severity_on_fail": "S1",
@@ -96,6 +116,13 @@
         "retest",
         "acceptance",
         "release"
+      ],
+      "diagnostic_artifacts": [
+        {
+          "path": ".qa/fixture-reports/healthy-api-tenant.json",
+          "kind": "json",
+          "sanitized": true
+        }
       ]
     },
     {
@@ -115,7 +142,9 @@
         "python",
         "examples/solo-api/check.py",
         "--case",
-        "idempotency"
+        "idempotency",
+        "--report",
+        ".qa/fixture-reports/healthy-api-idempotency.json"
       ],
       "timeout_seconds": 10,
       "severity_on_fail": "S1",
@@ -125,6 +154,13 @@
         "retest",
         "acceptance",
         "release"
+      ],
+      "diagnostic_artifacts": [
+        {
+          "path": ".qa/fixture-reports/healthy-api-idempotency.json",
+          "kind": "json",
+          "sanitized": true
+        }
       ]
     }
   ]

@@ -1,0 +1,255 @@
+{
+  "build": "RC8",
+  "check_id": "ATOMIC",
+  "producer": "independent synthetic CLI probe",
+  "provenance": "OBSERVED",
+  "redacted": true,
+  "redaction_note": "No private data or secrets; all customer records are generated synthetic values.",
+  "started_at": "2026-11-06T08:40:10.920226+00:00",
+  "app_sha256": "eb78bfdbafbad3111b0cd112715547a99365d41aedc64d7f8a16d8594b917687",
+  "requirements_sha256": "32f21f47ee9b8e7478109544fd8b5589fdced7d5045cdd9ddc362e628fedc793",
+  "commands": [
+    {
+      "execution_id": "RC8-ATOMIC-01",
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/workspace/scratch/8e997f8dc346/qa-pack/examples/customer-import/customer_import.py",
+        "--build",
+        "RC8",
+        "--db",
+        "/workspace/scratch/8e997f8dc346/transfer-qa-nov6/cases/RC8/ATOMIC/customers.sqlite",
+        "import",
+        "--csv",
+        "/workspace/scratch/8e997f8dc346/transfer-qa-nov6/cases/RC8/ATOMIC/seed.csv"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"build\": \"RC8\", \"dry_run\": false, \"rows_added\": 1, \"rows_skipped\": 0}\n",
+      "stderr": "",
+      "db_before": {
+        "exists": false
+      },
+      "db_after": {
+        "exists": true,
+        "sha256": "55754b378998748182b259c2d13c8ee9eab0864cb9126d27754705f44fc8b58f",
+        "integrity_check": [
+          [
+            "ok"
+          ]
+        ],
+        "customers": [
+          [
+            1,
+            "SYNTHETIC Original",
+            "Seed@fixture.invalid"
+          ]
+        ]
+      },
+      "json": {
+        "build": "RC8",
+        "dry_run": false,
+        "rows_added": 1,
+        "rows_skipped": 0
+      }
+    },
+    {
+      "execution_id": "RC8-ATOMIC-02",
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/workspace/scratch/8e997f8dc346/qa-pack/examples/customer-import/customer_import.py",
+        "--build",
+        "RC8",
+        "--db",
+        "/workspace/scratch/8e997f8dc346/transfer-qa-nov6/cases/RC8/ATOMIC/customers.sqlite",
+        "import",
+        "--csv",
+        "/workspace/scratch/8e997f8dc346/transfer-qa-nov6/cases/RC8/ATOMIC/invalid-later.csv"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"build\": \"RC8\", \"error\": \"row 3: email must have one @ and no whitespace\"}\n",
+      "db_before": {
+        "exists": true,
+        "sha256": "55754b378998748182b259c2d13c8ee9eab0864cb9126d27754705f44fc8b58f",
+        "integrity_check": [
+          [
+            "ok"
+          ]
+        ],
+        "customers": [
+          [
+            1,
+            "SYNTHETIC Original",
+            "Seed@fixture.invalid"
+          ]
+        ]
+      },
+      "db_after": {
+        "exists": true,
+        "sha256": "55754b378998748182b259c2d13c8ee9eab0864cb9126d27754705f44fc8b58f",
+        "integrity_check": [
+          [
+            "ok"
+          ]
+        ],
+        "customers": [
+          [
+            1,
+            "SYNTHETIC Original",
+            "Seed@fixture.invalid"
+          ]
+        ]
+      },
+      "json": {
+        "build": "RC8",
+        "error": "row 3: email must have one @ and no whitespace"
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "pass": true,
+      "claim": "Success is exit 0, JSON stdout, empty stderr",
+      "actual": {
+        "execution_id": "RC8-ATOMIC-01",
+        "argv": [
+          "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+          "/workspace/scratch/8e997f8dc346/qa-pack/examples/customer-import/customer_import.py",
+          "--build",
+          "RC8",
+          "--db",
+          "/workspace/scratch/8e997f8dc346/transfer-qa-nov6/cases/RC8/ATOMIC/customers.sqlite",
+          "import",
+          "--csv",
+          "/workspace/scratch/8e997f8dc346/transfer-qa-nov6/cases/RC8/ATOMIC/seed.csv"
+        ],
+        "exit_code": 0,
+        "stdout": "{\"build\": \"RC8\", \"dry_run\": false, \"rows_added\": 1, \"rows_skipped\": 0}\n",
+        "stderr": "",
+        "db_before": {
+          "exists": false
+        },
+        "db_after": {
+          "exists": true,
+          "sha256": "55754b378998748182b259c2d13c8ee9eab0864cb9126d27754705f44fc8b58f",
+          "integrity_check": [
+            [
+              "ok"
+            ]
+          ],
+          "customers": [
+            [
+              1,
+              "SYNTHETIC Original",
+              "Seed@fixture.invalid"
+            ]
+          ]
+        },
+        "json": {
+          "build": "RC8",
+          "dry_run": false,
+          "rows_added": 1,
+          "rows_skipped": 0
+        }
+      }
+    },
+    {
+      "pass": true,
+      "claim": "Response identifies explicit selected build",
+      "actual": {
+        "build": "RC8",
+        "dry_run": false,
+        "rows_added": 1,
+        "rows_skipped": 0
+      }
+    },
+    {
+      "pass": true,
+      "claim": "rows_added equals 1",
+      "actual": 1
+    },
+    {
+      "pass": true,
+      "claim": "rows_skipped equals 0",
+      "actual": 0
+    },
+    {
+      "pass": true,
+      "claim": "Invalid input/I/O/SQLite error: exit 2, JSON error stderr, empty stdout",
+      "actual": {
+        "execution_id": "RC8-ATOMIC-02",
+        "argv": [
+          "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+          "/workspace/scratch/8e997f8dc346/qa-pack/examples/customer-import/customer_import.py",
+          "--build",
+          "RC8",
+          "--db",
+          "/workspace/scratch/8e997f8dc346/transfer-qa-nov6/cases/RC8/ATOMIC/customers.sqlite",
+          "import",
+          "--csv",
+          "/workspace/scratch/8e997f8dc346/transfer-qa-nov6/cases/RC8/ATOMIC/invalid-later.csv"
+        ],
+        "exit_code": 2,
+        "stdout": "",
+        "stderr": "{\"build\": \"RC8\", \"error\": \"row 3: email must have one @ and no whitespace\"}\n",
+        "db_before": {
+          "exists": true,
+          "sha256": "55754b378998748182b259c2d13c8ee9eab0864cb9126d27754705f44fc8b58f",
+          "integrity_check": [
+            [
+              "ok"
+            ]
+          ],
+          "customers": [
+            [
+              1,
+              "SYNTHETIC Original",
+              "Seed@fixture.invalid"
+            ]
+          ]
+        },
+        "db_after": {
+          "exists": true,
+          "sha256": "55754b378998748182b259c2d13c8ee9eab0864cb9126d27754705f44fc8b58f",
+          "integrity_check": [
+            [
+              "ok"
+            ]
+          ],
+          "customers": [
+            [
+              1,
+              "SYNTHETIC Original",
+              "Seed@fixture.invalid"
+            ]
+          ]
+        },
+        "json": {
+          "build": "RC8",
+          "error": "row 3: email must have one @ and no whitespace"
+        }
+      }
+    },
+    {
+      "pass": true,
+      "claim": "Invalid later row leaves exactly the preexisting customers",
+      "actual": {
+        "exists": true,
+        "sha256": "55754b378998748182b259c2d13c8ee9eab0864cb9126d27754705f44fc8b58f",
+        "integrity_check": [
+          [
+            "ok"
+          ]
+        ],
+        "customers": [
+          [
+            1,
+            "SYNTHETIC Original",
+            "Seed@fixture.invalid"
+          ]
+        ]
+      }
+    }
+  ],
+  "outcome": "pass",
+  "completed_at": "2026-11-06T08:40:11.051208+00:00"
+}

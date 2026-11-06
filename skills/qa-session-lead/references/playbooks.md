@@ -50,6 +50,7 @@ Turn the relevant playbook into a time-boxed charter. Do not execute irreversibl
 
 - Select the exact prior session or automation run ID; do not rely on an ambiguous "latest" after execution starts.
 - Re-run previously failed or timed-out issue IDs first. A skipped check was never verified.
-- Use the same build, environment, role, data shape, and entry point when possible.
+- Preserve the original environment, role, data shape, and entry point while deliberately testing the exact replacement build. Identify both the original and replacement artifacts; do not require the old failing build to equal the fixed candidate.
 - Call a finding fixed only after reproducing the old failure conditions and observing the expected result.
 - Record changed setup separately from changed product behavior.
+
