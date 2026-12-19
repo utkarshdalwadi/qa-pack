@@ -17,6 +17,7 @@ import time
 from records import SCOPES, load_record, unique_items, validate_record
 from diagnostics import collect_diagnostics, validate_diagnostic_specs
 from evidence_audit import audit as audit_evidence, summary as evidence_summary
+from junit_import import prepare_import as prepare_junit_import
 from session_merge import merge_session
 
 PRESETS = {'smoke', 'change', 'retest', 'acceptance', 'exploratory', 'release'}
@@ -430,6 +431,10 @@ def main():
     audit.add_argument('--require-digests', action='store_true', help='Require a matching SHA-256 for every linked file.')
     audit.add_argument('--out', help='Write detailed JSON to a new local file.')
     audit.add_argument('--github-summary', action='store_true', help='Append aggregate counts to GITHUB_STEP_SUMMARY.')
+    junit = commands.add_parser('import-junit', help='Import reported JUnit cases into an evidence-backed QA session.')
+    for flag in ('plan', 'mapping', 'source-build', 'source-environment', 'out'):
+        junit.add_argument('--' + flag, required=True)
+    junit.add_argument('--report', action='append', required=True, help='JUnit XML path; repeat for reports from the same build.')
     args = parser.parse_args()
     try:
         if args.action == 'init':
@@ -465,6 +470,26 @@ def main():
             print(f'Wrote {args.out}/session.md: {counts}; {len(record["coverage"]["not_reached"])} not reached. Use host tools and assemble --base for blocked browser/API checks.')
             outcomes = {r['outcome'] for r in record['results']}
             return 1 if 'fail' in outcomes else 2 if outcomes & {'blocked', 'inconclusive'} or record['coverage']['not_reached'] else 0
+        elif args.action == 'import-junit':
+            plan_data = read_json(args.plan)
+            validate_plan(plan_data)
+            observations, snapshots, stats = prepare_junit_import(
+                plan_data, report_paths=args.report, map_path=args.mapping,
+                build=args.source_build, environment=args.source_environment)
+            record = assemble(plan_data, observations)
+            destination = Path(args.out)
+            destination.mkdir(parents=True, exist_ok=False)
+            for ref, content in snapshots.items():
+                path = destination / ref
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open('xb') as stream:
+                    stream.write(content)
+            write_json(destination / 'observations.json', observations)
+            write_json(destination / 'junit-import.json', stats)
+            write_json(destination / 'session.json', record)
+            print(f'Imported {len(observations)} mapped JUnit observations; '
+                  f'{len(record["coverage"]["not_reached"])} declared checks not reached. '
+                  'Review the record; successful import does not mean the tests passed.')
         elif args.action == 'audit-evidence':
             if args.github_summary and not os.environ.get('GITHUB_STEP_SUMMARY'):
                 raise ValueError('--github-summary requires GITHUB_STEP_SUMMARY')

@@ -55,7 +55,7 @@ A bug draft does not require a full session. Issue drafting works without a trac
 
 ## Verify a QA handoff
 
-Run the [evidence audit](docs/evidence-audit.md) against a saved session and the expected build. It distinguishes missing or changed evidence from files merely present, and can produce a counts-only GitHub Actions summary. Read the [market scan and roadmap](docs/product-direction-2026-12-19.md) for the product priorities.
+Run the [evidence audit](docs/evidence-audit.md) against a saved session and the expected build. It distinguishes missing or changed evidence from files merely present, and can produce a counts-only GitHub Actions summary. [Import JUnit results](docs/junit-import.md) to start from tests you already run instead of rewriting them. Read the [market scan and roadmap](docs/product-direction-2026-12-19.md) for the product priorities.
 
 ## Try the workbench
 
