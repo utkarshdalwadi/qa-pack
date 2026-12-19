@@ -16,7 +16,7 @@ import subprocess
 import sys
 import time
 
-from records import SCOPES, load_record, unique_items, validate_record
+from records import SCOPES, has_oracle, load_record, unique_items, validate_record
 from diagnostics import collect_diagnostics, validate_diagnostic_specs
 from evidence_audit import audit as audit_evidence, summary as evidence_summary
 from junit_import import prepare_import as prepare_junit_import
@@ -109,7 +109,7 @@ def validate_profile(profile):
         raise ValueError('profile needs at least one declared check')
     for item in checks.values():
         for name in ('title', 'oracle', 'scope'):
-            if not item.get(name):
+            if not item.get(name) or (name == 'oracle' and not has_oracle(item[name])):
                 raise ValueError(f'{item["id"]}: requires {name}')
         if not isinstance(item['title'], str) or item['scope'] not in SCOPES:
             raise ValueError('check title and scope must be strings')
@@ -354,12 +354,12 @@ def recommendation(record, target_build, evidence_root=None):
             reasons.append(f'{result["id"]} has no failure severity; triage its impact before release review.')
         if result.get('outcome') == 'fail' and result.get('severity') == 'S1':
             reasons.append(f'S1 {result["id"]} remains open; fix or contain it and retest.')
-        if result.get('outcome') in ('pass', 'fail') and (not result.get('evidence') or not result.get('oracle')):
+        if result.get('outcome') in ('pass', 'fail') and (not result.get('evidence') or not has_oracle(result.get('oracle'))):
             reasons.append(f'{result["id"]} lacks oracle or evidence; attach supporting verification.')
         if evidence_root is not None:
             for artifact in result.get('evidence', []):
                 ref = artifact['ref']
-                if ref.startswith(('https://', 'http://', 'tool:', 'mcp:')) or not (Path(evidence_root) / ref).resolve().is_file():
+                if ref.startswith(('https://', 'http://', 'tool:', 'mcp:')) or not (Path(evidence_root) / ref.replace('\\', '/')).resolve().is_file():
                     reasons.append(f'{result["id"]} evidence cannot be inspected locally; materialize or verify the artifact before release review.')
         if any(x.get('redacted') is not True for x in result.get('evidence', [])):
             reasons.append(f'{result["id"]} evidence is not cleared for sharing; redact it.')
@@ -481,7 +481,7 @@ def render(record, target_build=None, evidence_root=None, display_root=None, evi
         for artifact in item.get('evidence', []):
             ref = artifact['ref']
             if evidence_root is not None and display_root is not None and not (urlsplit(ref).scheme and not Path(ref).drive):
-                source = (Path(evidence_root) / ref).resolve()
+                source = (Path(evidence_root) / ref.replace('\\', '/')).resolve()
                 try:
                     ref = os.path.relpath(source, Path(display_root).resolve())
                 except ValueError:

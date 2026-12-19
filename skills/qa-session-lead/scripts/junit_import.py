@@ -15,6 +15,7 @@ MAX_CASES = 20000
 MAX_MAPPINGS = 1000
 
 _RETRY = {'flakyerror', 'flakyfailure', 'rerunerror', 'rerunfailure', 'retry', 'retried'}
+_RETRY_HINTS = _RETRY | {'retries', 'flaky'}
 _DETAIL = {'failure', 'error', 'skipped'}
 _AUX = {'system-out', 'system-err', 'properties'}
 _XML_PROHIBITED = re.compile(r'<!\s*(doctype|entity)\b', re.IGNORECASE)
@@ -106,13 +107,20 @@ def _outcome(matches, product_assertion):
         return ambiguous
     case = matches[0]
     children = [_tag(e) for e in case]
-    if _RETRY.intersection(children) or (case.get('retries') or '0') != '0':
+    # Some exporters put retry or execution hints on the testcase itself.
+    # Accept explicit neutral values only. Avoid guessing exporter semantics.
+    hints = [(key.rsplit('}', 1)[-1].lower(), value.strip().lower())
+             for key, value in case.attrib.items()]
+    if (_RETRY.intersection(children)
+            or any(value not in ('0', 'false') for key, value in hints if key in _RETRY_HINTS)):
         return ambiguous
     flags = [tag for tag in children if tag in _DETAIL]
     status = (case.get('status') or '').lower()
     attr_flags = {tag for tag in _DETAIL if case.get(tag) is not None}
     if (
-        len(flags) > 1 or attr_flags - set(flags) or set(children) - _DETAIL - _AUX
+        any(value not in ('false', '0') for key, value in hints if key == 'disabled')
+        or any(value not in ('true', '1') for key, value in hints if key == 'executed')
+        or len(flags) > 1 or attr_flags - set(flags) or set(children) - _DETAIL - _AUX
         or case.get('result') is not None
         or status not in ('', 'run', 'pass', 'passed', 'success', 'skip', 'skipped', 'notrun', 'disabled', 'fail', 'failed', 'error')
     ):

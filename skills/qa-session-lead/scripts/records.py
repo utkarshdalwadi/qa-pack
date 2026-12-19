@@ -23,6 +23,11 @@ def unique_items(items, label):
     return found
 
 
+def has_oracle(value):
+    """Reject blank text while preserving existing structured criteria."""
+    return bool(value.strip()) if isinstance(value, str) else bool(value)
+
+
 def validate_record(record):
     if not isinstance(record, dict):
         raise ValueError('record must be an object')

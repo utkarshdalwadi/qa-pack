@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 
 from diagnostics import _open_source
-from records import validate_record
+from records import has_oracle, validate_record
 
 MAX_FILE_BYTES = 64 * 1024 * 1024
 MAX_SESSION_BYTES = 256 * 1024 * 1024
@@ -100,7 +100,7 @@ def audit(record, *, record_dir, target_build, evidence_root=None, require_diges
         claimed = result['outcome'] in ('pass', 'fail')
         if claimed:
             established += 1
-            if result.get('provenance') not in ('reported', 'observed') or not result.get('oracle'):
+            if result.get('provenance') not in ('reported', 'observed') or not has_oracle(result.get('oracle')):
                 add('unsubstantiated_result', check=key)
             if not result.get('evidence'):
                 add('no_evidence', check=key)

@@ -48,6 +48,8 @@ Successful import means it created a valid record, not that any test passed. The
 | Mapped case absent | Not reached; no fabricated observation |
 | Unmapped testcase | Counted but cannot add coverage |
 
+Attribute-only hints such as `disabled="true"`, `executed="false"`, `retry="1"` or `flakyFailure="true"` yield an inconclusive result. Use an explicit `<skipped/>` element for a confirmed skip. A text criterion must contain more than whitespace.
+
 The importer uses matching one-to-one identities only. It does not infer checks from suite totals, test names, or XML messages. It recognizes Maven Surefire-style visible retry markers and repeated identities, but cannot discover retries that a runner hides. See [Surefire's retry report format](https://maven.apache.org/surefire/maven-surefire-plugin/examples/rerun-failing-tests.html) and [Node's JUnit reporter](https://nodejs.org/api/test.html#test-reporters).
 
 Outputs are a session, its reusable observations, an import manifest, and fingerprinted fixed-field evidence records. The importer does not copy raw test names, XML messages, logs, stack traces, or the raw XML into the handoff. The review plan and original report may still contain secrets; don't publish them or add the `.qa/` directory to git. Retain the original XML privately if you need to inspect the source later. The source digest is a cross-reference, not proof of source identity.

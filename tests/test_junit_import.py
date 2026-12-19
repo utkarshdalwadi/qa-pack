@@ -48,6 +48,16 @@ class JunitImportTests(unittest.TestCase):
             return json.loads((self.out / 'session.json').read_text(encoding='utf-8'))
         return run
 
+    def test_attribute_only_nonpass_signals_are_never_passes(self):
+        record = self.run_import("""<testsuite>
+            <testcase classname="demo" name="OK" disabled="true"/>
+            <testcase classname="demo" name="UNKNOWN" retry="1"/>
+            <testcase classname="demo" name="FLAKY" flakyFailure="true"/>
+            <testcase classname="demo" name="SKIP" executed="false"/>
+        </testsuite>""")
+        self.assertEqual(len(record['results']), 4)
+        self.assertEqual({r['outcome'] for r in record['results']}, {'inconclusive'})
+
     def test_visibility_and_statuses_with_no_raw_report_copy(self):
         result = self.run_import("""
             <testsuites xmlns="urn:junit">

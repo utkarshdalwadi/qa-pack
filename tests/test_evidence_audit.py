@@ -41,6 +41,27 @@ class EvidenceAuditTests(unittest.TestCase):
         self.assertNotIn('private.log', run.stdout)
         return json.loads(out.read_text(encoding='utf-8')) if out.exists() else None
 
+    def test_blank_criterion_cannot_substantiate_a_pass(self):
+        self.result['oracle'] = '  \t '
+        data = self.check_audit('--require-digests', code=1)
+        self.assertEqual(data['counts'], {'matched': 1, 'unsubstantiated_result': 1})
+
+    def test_windows_reference_matches_audited_file_in_both_reports(self):
+        (self.run_dir / 'logs').mkdir()
+        self.file.rename(self.run_dir / 'logs' / self.file.name)
+        self.artifact['ref'] = r'logs\private.log'
+        self.session['inventory'] = [{'id': self.result['id'], 'scope': 'api', 'critical': True}]
+        self.session['rollback'] = dict(verified=True, owner='team', trigger='failure', mechanism='revert')
+        self.check_audit('--require-digests')
+        for name, flags in [('full', []), ('card', ['--review-card', '--control', self.result['id']])]:
+            out = self.root / (name + '.md')
+            subprocess.run([sys.executable, str(CLI), 'report', str(self.record),
+                            '--target-build', 'private-build', '--out', str(out), *flags],
+                           check=True, capture_output=True)
+            report = out.read_text(encoding='utf-8')
+            self.assertIn('**GO**', report)
+            self.assertIn('run/logs/private.log', report.replace(chr(92), '/'))
+
     def test_digest_match_requires_no_changes(self):
         before = self.file.read_bytes()
         data = self.check_audit('--require-digests')
