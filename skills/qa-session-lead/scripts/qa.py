@@ -16,6 +16,7 @@ import time
 
 from records import SCOPES, load_record, unique_items, validate_record
 from diagnostics import collect_diagnostics, validate_diagnostic_specs
+from evidence_audit import audit as audit_evidence, summary as evidence_summary
 from session_merge import merge_session
 
 PRESETS = {'smoke', 'change', 'retest', 'acceptance', 'exploratory', 'release'}
@@ -242,7 +243,10 @@ def execute(plan, out):
             artifact = 'evidence/' + artifact_name
             write_json(out / artifact, {'check_id': key, 'producer': 'qa-pack-command', 'observed_at': result['observed_at'],
                                         'redacted': True, 'output_policy': 'stdout and stderr were not captured; metadata only', **meta})
-            result['evidence'] = [{'kind': 'json', 'ref': artifact, 'producer': 'qa-pack-command', 'redacted': True}]
+            result['evidence'] = [{
+                'kind': 'json', 'ref': artifact, 'producer': 'qa-pack-command', 'redacted': True,
+                'sha256': hashlib.sha256((out / artifact).read_bytes()).hexdigest(),
+            }]
             if check.get('diagnostic_artifacts'):
                 diagnostic = collect_diagnostics(check['diagnostic_artifacts'], project_root=plan['root'],
                     output_dir=out / 'evidence' / 'diagnostics' / artifact_name[:-5],
@@ -370,7 +374,7 @@ def recommendation(record, target_build, evidence_root=None):
     return 'GO', ['All declared checks passed for this artifact and scope; use human release authority and declared rollback controls.']
 
 
-def render(record, target_build=None, evidence_root=None, display_root=None):
+def render(record, target_build=None, evidence_root=None, display_root=None, evidence_check=None):
     validate_record(record)
     lines = ['# QA session', '', f'Build: {record.get("build", "unknown")} | Environment: {record.get("environment", "unknown")}', '',
              '## Results', '', '| Check | Scope | Outcome | Reason |', '|---|---|---|---|']
@@ -398,6 +402,10 @@ def render(record, target_build=None, evidence_root=None, display_root=None):
               'Coverage is limited to declared checks. Unit/API results do not establish browser, mobile, accessibility, or security coverage.']
     if target_build is not None:
         verdict, reasons = recommendation(record, target_build, evidence_root)
+        if evidence_check and evidence_check['blocking_findings']:
+            reasons = [] if verdict == 'GO' else reasons
+            verdict = 'HOLD'
+            reasons.append('Evidence audit needs review; run audit-evidence for the local details.')
         lines += ['', '## Declared-check gate', '', '**' + verdict + '**', 'Release review pending: this gate evaluates the declared checks, not the complete product.', ''] + ['- ' + x for x in reasons]
         lines += ['', 'A recommendation does not deploy, approve risk, close tickets, or prove undiscovered product paths.']
     return '\n'.join(lines) + '\n'
@@ -412,7 +420,16 @@ def main():
     collect = commands.add_parser('assemble'); collect.add_argument('--plan', required=True); collect.add_argument('--results', required=True); collect.add_argument('--out', required=True); collect.add_argument('--base', help='Continue a completed session, replacing only blocked placeholders and retaining evidence/history.')
     run = commands.add_parser('run'); run.add_argument('--plan', required=True); run.add_argument('--out', required=True); run.add_argument('--execute-reviewed', action='store_true')
     report = commands.add_parser('report'); report.add_argument('record'); report.add_argument('--target-build', required=True); report.add_argument('--out', required=True)
+    report.add_argument('--evidence-root', help='Existing common parent when auditing evidence from mixed or continued runs.')
+    report.add_argument('--require-digests', action='store_true', help='Require a matching SHA-256 for every linked file.')
     validate = commands.add_parser('validate'); validate.add_argument('record')
+    audit = commands.add_parser('audit-evidence', help='Check local evidence without rerunning tests or uploading files.')
+    audit.add_argument('record')
+    audit.add_argument('--target-build', required=True)
+    audit.add_argument('--evidence-root', help='Existing common parent for the record and its local evidence.')
+    audit.add_argument('--require-digests', action='store_true', help='Require a matching SHA-256 for every linked file.')
+    audit.add_argument('--out', help='Write detailed JSON to a new local file.')
+    audit.add_argument('--github-summary', action='store_true', help='Append aggregate counts to GITHUB_STEP_SUMMARY.')
     args = parser.parse_args()
     try:
         if args.action == 'init':
@@ -448,12 +465,32 @@ def main():
             print(f'Wrote {args.out}/session.md: {counts}; {len(record["coverage"]["not_reached"])} not reached. Use host tools and assemble --base for blocked browser/API checks.')
             outcomes = {r['outcome'] for r in record['results']}
             return 1 if 'fail' in outcomes else 2 if outcomes & {'blocked', 'inconclusive'} or record['coverage']['not_reached'] else 0
+        elif args.action == 'audit-evidence':
+            if args.github_summary and not os.environ.get('GITHUB_STEP_SUMMARY'):
+                raise ValueError('--github-summary requires GITHUB_STEP_SUMMARY')
+            result = audit_evidence(load_record(args.record), record_dir=Path(args.record).resolve().parent,
+                                    target_build=args.target_build, evidence_root=args.evidence_root,
+                                    require_digests=args.require_digests)
+            if args.out:
+                write_json(args.out, result)
+            report_text = evidence_summary(result)
+            if args.github_summary:
+                with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a', encoding='utf-8') as stream:
+                    stream.write(report_text + '\n')
+            print(report_text, end='')
+            return 1 if result['blocking_findings'] else 0
         elif args.action == 'validate':
             load_record(args.record)
             print('Valid record')
         else:
             record = load_record(args.record)
-            text = render(record, args.target_build, Path(args.record).resolve().parent, Path(args.out).resolve().parent)
+            record_dir = Path(args.record).resolve().parent
+            fingerprinted = any('sha256' in item for result in record.get('results', [])
+                                for item in result.get('evidence', []))
+            checked = (audit_evidence(record, record_dir=record_dir, target_build=args.target_build,
+                                     evidence_root=args.evidence_root, require_digests=args.require_digests)
+                       if fingerprinted or args.require_digests or args.evidence_root is not None else None)
+            text = render(record, args.target_build, record_dir, Path(args.out).resolve().parent, checked)
             path = Path(args.out); path.parent.mkdir(parents=True, exist_ok=True)
             with path.open('x', encoding='utf-8') as stream:
                 stream.write(text)

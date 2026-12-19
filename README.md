@@ -53,6 +53,10 @@ This is an illustrative handoff, not executed evidence. A passing suite alone do
 
 A bug draft does not require a full session. Issue drafting works without a tracker; external writes require an appropriate connected tool and your explicit request. Release calls are recommendations for the declared scope, with human release ownership.
 
+## Verify a QA handoff
+
+Run the [evidence audit](docs/evidence-audit.md) against a saved session and the expected build. It distinguishes missing or changed evidence from files merely present, and can produce a counts-only GitHub Actions summary. Read the [market scan and roadmap](docs/product-direction-2026-12-19.md) for the product priorities.
+
 ## Try the workbench
 
 The [optional workbench guide](docs/usage.md) includes a runnable faulty/healthy HTTP demo, JSON profiles, command checks, browser observations, comparisons, and historical compatibility notes. It requires Python 3.9+ and no third-party Python packages.
