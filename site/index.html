@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QA Pack — Testing workflows for coding agents</title>
+<meta name="description" content="Choose a target and a testing workflow. Copy a tailored prompt for your coding agent and review the evidence.">
+<link rel="stylesheet" href="styles.css"><script src="catalog.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar"><a class="brand" href="#main"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#4338e3"/><path fill="none" stroke="white" stroke-width="3.3" d="M9 17l7 7L27 11M21 25l6 4"/></svg>QA Pack</a>
+<nav><a href="#catalog">Workflows</a><a href="#setup">Install skills ↗</a></nav></div></header>
+<main id="main">
+<div class="hero"><div class="wrap split">
+<div><p class="tag">Agent skills for software testing</p>
+<h1>Test your stack.<br><em>Show the evidence.</em></h1>
+<p class="lead">Give your coding agent a test plan that fits your project. Get a record of what passed, what failed and what still needs a real device or tool.</p>
+<div class="actions"><a class="primary" href="#catalog">Find a workflow ↓</a><a href="#setup">Set up QA Pack</a></div>
+</div>
+<aside aria-label="Illustrative QA handoff"><div class="head"><span>Example run</span><span class="hold">● Hold</span></div>
+<div class="summary"><div class="ring"><b>6</b></div><div><h2>Checkout · RC7</h2><p>4 passed · 1 failed · 1 blocked</p></div></div>
+<div class="line"><span>API · Duplicate order</span><b class="pass">✓ Passed</b></div>
+<div class="line"><span>Worker · Retry after timeout</span><b class="fail">× Failed</b></div>
+<div class="line"><span>Android · Payment return</span><b class="block">– Blocked</b></div>
+<p class="note">Next step &nbsp;→&nbsp; Replay the failed job and compare receipt IDs.</p></aside>
+</div></div>
+<section class="wrap section" id="catalog"><div class="tag">Workflow library</div>
+<h2>What do you want to check?</h2>
+<p>Choose a target to tailor every prompt. Preview it, fill in the brackets and paste it into your agent.</p>
+<div id="filters" hidden>
+<div class="controls">
+<label>Target<select id="target"></select></label>
+<label>Workflow type<select id="category"><option value="">All workflows</option><option>Run a check</option><option>Report a bug</option><option>Review a release</option></select></label>
+<label>Search<input id="search" type="search" placeholder="Try retry, smoke, or release"></label>
+</div><p id="hint"></p></div>
+<p id="count" role="status"></p><div id="results"></div>
+<noscript>Enable JavaScript to customize workflows. You can still follow the installation instructions below.</noscript>
+</section>
+<section id="setup"><div class="wrap split">
+<div><div class="tag">Local setup</div><h2>Install the three skills</h2>
+<p>From an authorized QA Pack checkout, replace the project path and run the preview with Python 3.9+. Check the destinations, then append <code>--apply</code> to install.</p>
+<p>Open your project in the agent and paste your workflow. Keep secrets out of prompts. The agent needs access to your runners, devices or test environment.</p></div>
+<div class="terminal"><label>Agent<select id="agent"><option value="codex">Codex</option><option value="claude">Claude Code</option><option value="opencode">OpenCode</option></select></label>
+<p>Preview command</p><code id="command" aria-live="polite">python tools/install.py --project "/path/to/project" --agent codex</code>
+<p>Project directory &nbsp; <code id="install-path">.agents/skills/</code></p></div>
+</div></section></main>
+<footer class="wrap bar"><span>QA Pack · This page builds prompts locally. It never runs tests or uploads evidence.</span><a href="#main">Back to top ↑</a></footer>
+</body></html>

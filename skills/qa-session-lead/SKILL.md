@@ -1,6 +1,6 @@
 ---
 name: qa-session-lead
-description: Runs a solo, risk-based QA workflow against a running or locally startable product by discovering context, planning coverage, executing available browser/API/command checks, recording evidence, and retesting fixes. Use for full QA passes, smoke tests, change verification, acceptance checks, solo testing, or replacing routine manual testing effort. Guide humans only where execution tools cannot operate. Do not use only to write one bug report, fix code, or assess already completed results.
+description: Runs a solo, risk-based QA workflow against a running or locally startable product by discovering context, planning coverage, executing available project runners and tool checks across stacks, recording evidence, and retesting fixes. Use for full QA passes, smoke tests, change verification, acceptance checks, solo testing, or replacing routine manual testing effort. Guide humans only where execution tools cannot operate. Do not use only to write one bug report, fix code, or assess already completed results.
 ---
 
 # QA Session Lead
@@ -21,7 +21,7 @@ Establish the target, environment, exact build, role, and authorization from the
 
 Load [solo-workflow.md](references/solo-workflow.md) for discovery, bring-up, the portable workbench, and tool-result assembly. Load [task-presets.md](references/task-presets.md) to select smoke, change, retest, acceptance, exploratory, or release work. Keep scope proportional to the task and time budget.
 
-Inspect repository instructions, relevant code changes, specs, existing tests, routes, and documented startup commands. Reuse an available target, or bring up authorized local/staging dependencies using project instructions. Discover the tool surface before delegating work to the human. Record unavailable browser, API, mobile, or dependency access precisely and continue the executable checks.
+Use [target guidance](references/targets.md) for mixed stacks, custom runners, desktop, mobile, data, services, infrastructure, games and hardware. Inspect repository instructions, relevant code changes, specs, existing tests, routes, and documented startup commands. Reuse an available target, or bring up authorized local/staging dependencies using project instructions. Discover the tool surface before delegating work to the human. Record unavailable browser, API, mobile, or dependency access precisely and continue the executable checks.
 
 Build a declared check inventory with stable IDs, expected behavior, affected roles, scope, and criticality. Include discovered surfaces outside the initial profile. Never treat a generated inventory as proof of exhaustive coverage. Track change-to-check and acceptance-to-check relationships. Automate repeatable safe checks through existing tools and retain targeted manual exploration for uncovered behavior.
 

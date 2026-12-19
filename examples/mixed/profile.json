@@ -1,0 +1,14 @@
+{
+  "schema_version": 1, "project": "Local queue fixture", "root": ".",
+  "build": "mixed-v1", "environment": "disposable", "rollback": {"verified": false},
+  "checks": [
+    {"id":"DB","title":"Duplicate key rolls back the batch","scope":"database","critical":true,
+     "method":"command","argv":["python","examples/mixed/transaction.py"],
+     "oracle":{"type":"exit_code","product_fail_codes":[10]}},
+    {"id":"WORKER","title":"Redelivery produces two distinct jobs","scope":"queue","critical":true,
+     "method":"command","argv":["node","examples/mixed/worker.cjs"],
+     "oracle":{"type":"exit_code","product_fail_codes":[10]}},
+    {"id":"BROKER","title":"Verify a real broker after restart","scope":"integration","critical":true,
+     "method":"external","oracle":"Both unique messages arrive once after a restart"}
+  ]
+}

@@ -1,11 +1,14 @@
 """Validate portable QA records. No third-party dependencies."""
 from __future__ import annotations
 import json
+import re
 from pathlib import Path
 
 OUTCOMES = {'pass', 'fail', 'blocked', 'inconclusive'}
 LAYERS = {'app', 'backend', 'portal', 'environment', 'data', 'undetermined'}
-SCOPES = {'api', 'browser', 'mobile', 'hardware', 'cross-system', 'cli', 'operations', 'data', 'unit', 'build', 'lint', 'static'}
+SCOPES = {'api', 'browser', 'mobile', 'hardware', 'cross-system', 'cli', 'operations', 'data', 'unit', 'build', 'lint', 'static',
+          'desktop', 'database', 'service', 'queue', 'embedded', 'game', 'accessibility',
+          'performance', 'integration', 'contract', 'pipeline', 'infrastructure', 'ml', 'e2e'}
 EXECUTION_STATES = {'queued', 'running', 'completed', 'failed', 'blocked', 'timed_out', 'cancelled'}
 KINDS = {'log', 'screenshot', 'video', 'trace', 'har', 'console', 'network', 'json', 'html', 'other'}
 
@@ -21,6 +24,11 @@ def unique_items(items, label):
             raise ValueError(f'{label}: duplicate id {item["id"]}')
         found[item['id']] = item
     return found
+
+
+def valid_scope(value):
+    return isinstance(value, str) and (value in SCOPES or
+        re.fullmatch(r'custom:[a-z0-9][a-z0-9._-]{0,62}', value) is not None)
 
 
 def has_oracle(value):
@@ -54,7 +62,7 @@ def validate_record(record):
             raise ValueError('version 2 requires coverage.not_reached')
     if 'inventory' in record:
         for check in unique_items(record['inventory'], 'inventory').values():
-            if type(check.get('critical')) is not bool or check.get('scope') not in SCOPES:
+            if type(check.get('critical')) is not bool or not valid_scope(check.get('scope')):
                 raise ValueError('inventory checks require critical boolean and scope')
     result_items = unique_items(record.get('results', []), 'results')
     for item in result_items.values():

@@ -4,6 +4,18 @@ Give your coding agent a repeatable way to check a change, record what happened,
 
 Start with a short smoke test or fix retest. The skills use your agent's existing browser, terminal, and API tools. An optional Python workbench keeps structured plans and session records; it does not supply browser or mobile drivers.
 
+## Choose a target
+
+Open the [workflow catalog](docs/catalog-and-pages.md) to tailor a prompt to your system. QA Pack can use any reviewed command-line runner and accept observations from other tools or operators. See [target guidance](skills/qa-session-lead/references/targets.md) for stack discovery, custom scopes, skip codes and required drivers.
+
+Try a Python SQLite rollback and a Node.js worker redelivery check from the repository root. Inspect [the profile](examples/mixed/profile.json) and its two local fixtures first. The external broker check intentionally remains blocked until a real broker is verified.
+
+```bash
+python skills/qa-session-lead/scripts/qa.py plan --profile examples/mixed/profile.json --preset release --out .qa/mixed-plan.json
+python skills/qa-session-lead/scripts/qa.py run --plan .qa/mixed-plan.json --execute-reviewed --out .qa/mixed
+python skills/qa-session-lead/scripts/qa.py report .qa/mixed/session.json --target-build mixed-v1 --review-card --out .qa/mixed/card.md
+```
+
 ## Start in your project
 
 Clone this repository with authorized GitHub access. From the checkout, preview and then apply a local installation:

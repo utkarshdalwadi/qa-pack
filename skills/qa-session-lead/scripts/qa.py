@@ -9,21 +9,21 @@ import json
 import os
 from pathlib import Path
 from urllib.parse import quote, urlsplit
-import shutil
+from discovery import inventory
 import re
 import signal
 import subprocess
 import sys
 import time
 
-from records import SCOPES, has_oracle, load_record, unique_items, validate_record
+from records import valid_scope, has_oracle, load_record, unique_items, validate_record
 from diagnostics import collect_diagnostics, validate_diagnostic_specs
 from evidence_audit import audit as audit_evidence, summary as evidence_summary
 from junit_import import prepare_import as prepare_junit_import
 from session_merge import merge_session
 
 PRESETS = {'smoke', 'change', 'retest', 'acceptance', 'exploratory', 'release'}
-SKIP = {'.git', '.qa', '.qa-agent', 'node_modules', '.venv', 'venv', '__pycache__', 'build', 'dist', 'bin', 'obj'}
+
 
 
 class RunInterrupted(BaseException):
@@ -58,43 +58,6 @@ def write_json(path, value):
         stream.write('\n')
 
 
-def inventory(root):
-    root = Path(root).resolve()
-    if not root.is_dir():
-        raise ValueError('project root must exist')
-    manifests, specs, tests = [], [], []
-    inspected = 0
-    truncated = False
-    for directory, dirs, files in os.walk(root, followlinks=False):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP and not Path(directory, d).is_symlink())
-        for name in sorted(files):
-            path = Path(directory, name)
-            if path.is_symlink():
-                continue
-            inspected += 1
-            if inspected > 20000:
-                truncated = True
-                break
-            rel = str(path.relative_to(root))
-            if name in ('package.json', 'pubspec.yaml', 'pyproject.toml', 'requirements.txt', 'pom.xml', 'go.mod', 'Cargo.toml') or path.suffix in ('.csproj', '.sln'):
-                manifests.append(rel)
-            if 'openapi' in name.lower() or 'swagger' in name.lower() or 'acceptance' in name.lower():
-                specs.append(rel)
-            if name.startswith('test_') or re_test_name(name):
-                tests.append(rel)
-        if truncated:
-            break
-    return {'schema_version': 1, 'root': str(root), 'discovered_at': now(), 'manifests': manifests,
-            'specification_candidates': specs, 'test_candidates': tests[:500], 'scan_truncated': truncated,
-            'test_list_truncated': len(tests) > 500,
-            'available_executables': [x for x in ('python', 'python3', 'node', 'npm', 'dotnet', 'flutter', 'go', 'adb') if shutil.which(x)],
-            'note': 'File presence is discovery evidence, not executed coverage. Inspect commands and criteria before running.'}
-
-
-def re_test_name(name):
-    return any(x in name for x in ('.test.', '.spec.', 'Tests.'))
-
-
 def validate_profile(profile):
     if not isinstance(profile, dict) or type(profile.get('schema_version')) is not int or profile.get('schema_version') != 1:
         raise ValueError('profile requires schema_version 1')
@@ -111,7 +74,7 @@ def validate_profile(profile):
         for name in ('title', 'oracle', 'scope'):
             if not item.get(name) or (name == 'oracle' and not has_oracle(item[name])):
                 raise ValueError(f'{item["id"]}: requires {name}')
-        if not isinstance(item['title'], str) or item['scope'] not in SCOPES:
+        if not isinstance(item['title'], str) or not valid_scope(item['scope']):
             raise ValueError('check title and scope must be strings')
         if type(item.get('critical')) is not bool:
             raise ValueError(f'{item["id"]}: critical must be declared true or false')
@@ -135,6 +98,10 @@ def validate_profile(profile):
             fails = item['oracle'].get('product_fail_codes', [])
             if type(code) is not int or not isinstance(fails, list) or any(type(x) is not int for x in fails) or code in fails:
                 raise ValueError('oracle pass/failure exit codes must be distinct integers')
+            blocked = item['oracle'].get('blocked_codes', [])
+            if (not isinstance(blocked, list) or any(type(x) is not int or x < 0 for x in blocked)
+                    or set(blocked).intersection([code, *fails])):
+                raise ValueError('blocked_codes must be nonnegative integers distinct from pass and failure codes')
             timeout = item.get('timeout_seconds', 60)
             if type(timeout) not in (int, float) or not 0 < timeout <= 3600:
                 raise ValueError('timeout_seconds must be greater than zero and at most 3600')
@@ -259,6 +226,10 @@ def execute(plan, out):
             if meta['status'] in ('unavailable', 'timed_out'):
                 result.update(outcome='blocked', subtype='dependency', reason=meta['status'])
                 blocked.append(key)
+            elif meta['exit_code'] in check['oracle'].get('blocked_codes', []):
+                result.update(outcome='blocked', subtype='dependency',
+                              reason='Runner reported a missing prerequisite or skipped check')
+                blocked.append(key)
             elif meta['exit_code'] == check['oracle'].get('pass_code', 0):
                 result.update(outcome='pass', reason='Declared command exit oracle satisfied; scope is limited to this check')
                 tested.append(key)
@@ -335,7 +306,10 @@ def recommendation(record, target_build, evidence_root=None):
     if not set(results).issubset(items):
         raise ValueError('result IDs must be in the declared inventory')
     critical = [x['id'] for x in inv if x.get('critical') is True]
-    if not critical or all(items[key].get('scope') in ('unit', 'build', 'lint', 'static') for key in critical):
+    def supporting_only(scope):
+        return scope in ('unit', 'build', 'lint', 'static') or scope.startswith('custom:')
+
+    if not critical or all(supporting_only(items[key].get('scope', 'static')) for key in critical):
         return ('HOLD' if reasons else 'GAP ASSESSMENT'), reasons or ['No critical product checks declared; suite success alone does not establish release readiness.']
     if record.get('execution_state') in ('running', 'queued', 'cancelled', 'timed_out', 'failed', 'blocked'):
         reasons.append('Execution is not complete; resume missing checks and freeze a terminal record.')
@@ -506,6 +480,8 @@ def main():
     commands = parser.add_subparsers(dest='action', required=True)
     init = commands.add_parser('init'); init.add_argument('--out', required=True)
     discover = commands.add_parser('discover'); discover.add_argument('--root', default='.'); discover.add_argument('--out', required=True)
+    discover.add_argument('--test-glob', action='append', default=[], help='Additional project-relative test pattern. Repeatable.')
+    discover.add_argument('--manifest-glob', action='append', default=[], help='Additional project-relative manifest pattern. Repeatable.')
     plan = commands.add_parser('plan'); plan.add_argument('--profile', required=True); plan.add_argument('--preset', choices=sorted(PRESETS), default='smoke', help='Filter checks by matching tags; release selects all declared checks.'); plan.add_argument('--budget-seconds', type=float, default=600); plan.add_argument('--out', required=True)
     collect = commands.add_parser('assemble'); collect.add_argument('--plan', required=True); collect.add_argument('--results', required=True); collect.add_argument('--out', required=True); collect.add_argument('--base', help='Continue a completed session, replacing only blocked placeholders and retaining evidence/history.')
     run = commands.add_parser('run'); run.add_argument('--plan', required=True); run.add_argument('--out', required=True); run.add_argument('--execute-reviewed', action='store_true')
@@ -532,7 +508,7 @@ def main():
             write_json(args.out, read_json(Path(__file__).resolve().parents[1] / 'assets/profile.minimal.json'))
             print(f'Wrote {args.out}. Replace starter identity and expectations, then plan command checks or assemble host-tool observations.')
         elif args.action == 'discover':
-            discovered = inventory(args.root)
+            discovered = inventory(args.root, args.test_glob, args.manifest_glob)
             write_json(args.out, discovered)
             print(f'Wrote {args.out}: {len(discovered["manifests"])} manifests and {len(discovered["test_candidates"])} test candidates; inspect them before planning.')
         elif args.action == 'plan':
