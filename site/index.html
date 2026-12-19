@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Browse portable QA workflows and copy a prompt for your coding agent.">
+<meta name="color-scheme" content="light">
+<title>QA Pack · Workflow Catalog</title>
+<link rel="stylesheet" href="styles.css"><script src="catalog.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap bar"><a class="brand" href="./" aria-label="QA Pack home"><span aria-hidden="true">Q</span> QA Pack</a><nav aria-label="Main"><a href="#catalog">Catalog</a><a href="#setup">Setup</a></nav></header>
+<main id="main" class="wrap">
+<section class="hero" aria-labelledby="hero-title"><div>
+<p class="eyebrow">Cross-agent quality assurance</p><h1 id="hero-title">Know what you actually tested.</h1>
+<p class="lead">Pick a workflow, give your agent a build, and get an evidence-backed handoff. No extra test platform required.</p>
+<a class="primary" href="#catalog">Browse workflows <span aria-hidden="true">↓</span></a>
+</div><aside class="principles" aria-label="What a QA Pack handoff includes"><p class="eyebrow">The handoff</p><ol><li><strong>Target</strong><span>Exact build and environment</span></li><li><strong>Evidence</strong><span>What passed, failed, or was blocked</span></li><li><strong>Next action</strong><span>What to retest or verify before release</span></li></ol></aside></section>
+<section id="catalog" class="section" aria-labelledby="catalog-title">
+<p class="eyebrow">01 / Catalog</p><h2 id="catalog-title">Start with the job you need done.</h2>
+<p class="sub">Each recipe maps to one of three existing skills. Preview the prompt before copying it.</p>
+<div class="controls" id="filters" hidden><div><label for="search">Search workflows</label><input id="search" type="search" placeholder="Try smoke, retest, or release" autocomplete="off"></div><div><label for="category">Workflow type</label><select id="category"><option value="">All types</option><option>Run a check</option><option>Report a bug</option><option>Review a release</option></select></div></div>
+<p id="count" class="count" role="status"></p><div id="results" class="cards"></div>
+<noscript><p>Enable JavaScript for filtering and copying. The three skills are qa-session-lead, qa-issue-report, and qa-release-call.</p></noscript>
+</section>
+<section id="setup" class="section setup" aria-labelledby="setup-title">
+<p class="eyebrow">02 / Project setup</p><h2 id="setup-title">Use the agent you already have.</h2>
+<p class="sub">QA Pack is separate from this site. You need authorized access to its repository to install the skills. Copy the complete skill folder, including its scripts and references.</p>
+<div class="install">
+<div><label for="agent">Your agent</label><select id="agent"><option value="codex">Codex</option><option value="claude">Claude Code</option><option value="opencode">OpenCode</option></select></div>
+<div><p class="label" id="install-label">Project skill directory</p><code id="install-path" aria-labelledby="install-label" aria-live="polite">.agents/skills/</code></div>
+</div>
+<p>Open the agent in that project and paste a recipe. Browser, API, or device checks require tools in that agent; unavailable tools are a blocker, not a pass.</p>
+<p class="fine">The catalog has no tracking, sign-in, network calls, or paid integration. It does not run tests or receive evidence.</p>
+</section>
+</main>
+<footer class="wrap footer"><span>QA Pack · Workflow Catalog</span><a href="#main">Back to top ↑</a></footer>
+</body></html>

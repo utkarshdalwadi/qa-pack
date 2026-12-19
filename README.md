@@ -4,6 +4,8 @@ Give your coding agent a repeatable way to check a change, record what happened,
 
 Start with a short smoke test or fix retest. The skills use your agent's existing browser, terminal, and API tools. An optional Python workbench keeps structured plans and session records; it does not supply browser or mobile drivers.
 
+For a visual starting point, try the [workflow catalog preview](docs/catalog-and-pages.md). It groups five starter recipes around the three skills below.
+
 ## Start in your project
 
 Clone this repository with authorized GitHub access, then copy the complete skill folders into your project:
