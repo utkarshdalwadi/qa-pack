@@ -4,11 +4,13 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import hashlib
+import html
 import json
 import os
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 import shutil
+import re
 import signal
 import subprocess
 import sys
@@ -375,6 +377,97 @@ def recommendation(record, target_build, evidence_root=None):
     return 'GO', ['All declared checks passed for this artifact and scope; use human release authority and declared rollback controls.']
 
 
+def declared_gate(record, target_build, record_dir, evidence_check):
+    verdict, reasons = recommendation(record, target_build, record_dir)
+    if evidence_check and evidence_check['blocking_findings']:
+        reasons = [] if verdict == 'GO' else reasons
+        verdict = 'HOLD'
+        reasons.append('Evidence audit needs review; run audit-evidence for the local details.')
+    return verdict, reasons
+
+
+def _review_text(value, limit=170):
+    # Treat the record as data, never as Markdown, HTML or terminal controls.
+    clean = ' '.join(''.join(char if char.isprintable() else ' ' for char in str(value)).split())
+    if len(clean) > limit:
+        clean = clean[:limit - 1] + '…'
+    return re.sub(r'([\\`*_{}\[\]()#!|~:.@/])', r'\\\1', html.escape(clean, quote=False))
+
+
+def _review_attachment(result, audit, record_dir, display_dir):
+    rows = [row for row in audit['findings'] if row.get('check') == result['id']]
+    if any(row['status'] in ('wrong_build', 'nonterminal_record') for row in audit['findings']):
+        return 'Evidence link withheld: verify build and execution status first.'
+    artifacts = result.get('evidence', [])
+    matches = [row['attachment'] for row in rows if row['status'] == 'matched']
+    if not matches:
+        return 'No matching local attachment. Inspect the evidence audit.'
+    if any(row['blocking'] for row in rows):
+        return 'Evidence link withheld: check-specific evidence needs review.'
+    matches = [n for n in matches if Path(artifacts[n - 1]['ref']).suffix.lower()
+               in {'.json', '.txt', '.log', '.png', '.jpg', '.jpeg', '.webp'}]
+    if not matches:
+        return 'Matching attachments are not linked by this card; inspect them from the session.'
+    # Prefer a retained diagnostic to command exit metadata, if both exist.
+    slot = min(matches, key=lambda n: artifacts[n - 1].get('producer') == 'qa-pack-command')
+    target = Path(os.path.abspath(record_dir / artifacts[slot - 1]['ref'].replace(chr(92), '/')))
+    try:
+        rel = Path(os.path.relpath(target, display_dir)).as_posix()
+    except ValueError:
+        return 'Matching attachment on another volume; open it from the session directory.'
+    href = quote(rel if rel.startswith('../') else './' + rel, safe='/')
+    return f'[Open matched attachment {slot}]({href})'
+
+
+def render_review(record, target_build, record_dir, display_dir, audit, control_id=None):
+    """Compact local review entry point; never infer actual behavior from file hashes."""
+    verdict, reasons = declared_gate(record, target_build, record_dir, audit)
+    results = record.get('results', [])
+    inventory = {item['id']: item for item in record.get('inventory', [])}
+    critical = lambda result: inventory.get(result['id'], result).get('critical') is True
+    rank = {'fail': 0, 'blocked': 1, 'inconclusive': 2}
+    candidates = [result for result in results if result['outcome'] in rank]
+    focus = min(candidates, key=lambda r: (rank[r['outcome']], r.get('severity', 'S5'),
+                                          not critical(r), r['id']), default=None)
+    control = next((r for r in results if r['id'] == control_id and r['outcome'] == 'pass'), None)
+    if control_id is not None and control is None:
+        raise ValueError('--control must identify a recorded passing check')
+    counts = ', '.join(f'{sum(r["outcome"] == state for r in results)} {state}'
+                       for state in ('pass', 'fail', 'blocked', 'inconclusive'))
+    not_reached = len(record.get('coverage', {}).get('not_reached', []))
+    lines = ['# QA review card', '',
+             f'**{verdict}** (declared checks only) · evidence audit: **{audit["status"]}**',
+             f'Tested build: {_review_text(record.get("build", "unknown"))} · '
+             f'Expected build: {_review_text(target_build)} · '
+             f'Environment: {_review_text(record.get("environment", "unknown"))}',
+             f'Recorded: {counts}, {not_reached} not reached.', '']
+    if audit['blocking_findings']:
+        lines.extend([f'{audit["blocking_findings"]} evidence finding(s) need review. '
+                      'Links, when shown, establish matching bytes only.', ''])
+    if focus:
+        known = inventory.get(focus['id'], {})
+        title = focus.get('title') or known.get('title')
+        oracle = focus.get('oracle')
+        criterion = [f'Criterion: {_review_text(oracle)}'] if isinstance(oracle, str) and oracle.strip() else []
+        lines.extend([f'## First to review: {_review_text(focus["id"])} ({focus["outcome"]})',
+                      *([_review_text(title)] if title else []), *criterion,
+                      f'Recorded reason: {_review_text(focus.get("reason") or "Not recorded.")}',
+                      _review_attachment(focus, audit, record_dir, display_dir), ''])
+    elif not_reached or not results:
+        lines.extend(['No recorded failure to replay; inspect unreached checks in the session.', ''])
+    else:
+        lines.extend(['No failed, blocked or inconclusive result recorded.', ''])
+    if control:
+        lines.extend([f'Passing comparison (selected by reviewer): {_review_text(control["id"])}',
+                      _review_attachment(control, audit, record_dir, display_dir), ''])
+    evidence_note = 'Evidence audit needs review; run audit-evidence for the local details.'
+    note = evidence_note if audit['blocking_findings'] else reasons[0]
+    lines.extend(['First gate note: ' + _review_text(note),
+                  'Read the session and audit for full scope, expected and actual observations, and all gate reasons. '
+                  'This card does not run checks or approve release.', ''])
+    return '\n'.join(lines)
+
+
 def render(record, target_build=None, evidence_root=None, display_root=None, evidence_check=None):
     validate_record(record)
     lines = ['# QA session', '', f'Build: {record.get("build", "unknown")} | Environment: {record.get("environment", "unknown")}', '',
@@ -402,11 +495,7 @@ def render(record, target_build=None, evidence_root=None, display_root=None, evi
               'Not reached: ' + ', '.join(record.get('coverage', {}).get('not_reached', [])), '',
               'Coverage is limited to declared checks. Unit/API results do not establish browser, mobile, accessibility, or security coverage.']
     if target_build is not None:
-        verdict, reasons = recommendation(record, target_build, evidence_root)
-        if evidence_check and evidence_check['blocking_findings']:
-            reasons = [] if verdict == 'GO' else reasons
-            verdict = 'HOLD'
-            reasons.append('Evidence audit needs review; run audit-evidence for the local details.')
+        verdict, reasons = declared_gate(record, target_build, evidence_root, evidence_check)
         lines += ['', '## Declared-check gate', '', '**' + verdict + '**', 'Release review pending: this gate evaluates the declared checks, not the complete product.', ''] + ['- ' + x for x in reasons]
         lines += ['', 'A recommendation does not deploy, approve risk, close tickets, or prove undiscovered product paths.']
     return '\n'.join(lines) + '\n'
@@ -423,6 +512,8 @@ def main():
     report = commands.add_parser('report'); report.add_argument('record'); report.add_argument('--target-build', required=True); report.add_argument('--out', required=True)
     report.add_argument('--evidence-root', help='Existing common parent when auditing evidence from mixed or continued runs.')
     report.add_argument('--require-digests', action='store_true', help='Require a matching SHA-256 for every linked file.')
+    report.add_argument('--review-card', action='store_true', help='Write a compact private review card with strictly audited links.')
+    report.add_argument('--control', help='Include this recorded passing check as a comparison in the review card.')
     validate = commands.add_parser('validate'); validate.add_argument('record')
     audit = commands.add_parser('audit-evidence', help='Check local evidence without rerunning tests or uploading files.')
     audit.add_argument('record')
@@ -510,12 +601,18 @@ def main():
         else:
             record = load_record(args.record)
             record_dir = Path(args.record).resolve().parent
+            if args.control is not None and not args.review_card:
+                raise ValueError('--control requires --review-card')
             fingerprinted = any('sha256' in item for result in record.get('results', [])
                                 for item in result.get('evidence', []))
             checked = (audit_evidence(record, record_dir=record_dir, target_build=args.target_build,
-                                     evidence_root=args.evidence_root, require_digests=args.require_digests)
-                       if fingerprinted or args.require_digests or args.evidence_root is not None else None)
-            text = render(record, args.target_build, record_dir, Path(args.out).resolve().parent, checked)
+                                     evidence_root=args.evidence_root,
+                                     require_digests=args.require_digests or args.review_card)
+                       if fingerprinted or args.require_digests or args.evidence_root is not None
+                       or args.review_card else None)
+            display_dir = Path(args.out).resolve().parent
+            text = (render_review(record, args.target_build, record_dir, display_dir, checked, args.control)
+                    if args.review_card else render(record, args.target_build, record_dir, display_dir, checked))
             path = Path(args.out); path.parent.mkdir(parents=True, exist_ok=True)
             with path.open('x', encoding='utf-8') as stream:
                 stream.write(text)

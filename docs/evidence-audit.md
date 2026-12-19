@@ -17,6 +17,19 @@ The normal `report` command also holds the declared-check gate when a session wi
 
 Relative references default to the record's directory. For a mixed session which refers to a previous run, use `--evidence-root .qa` to set the common containing directory. Absolute paths, symlinks/reparse points, and paths outside that directory are not audited. Audit a stable local copy, not a directory another process is editing. The command has per-file and per-session read limits of 64 MiB and 256 MiB. It respects recorded sharing flags but does not inspect files for personal data or secrets. The optional JSON report contains check IDs; keep it private unless individually reviewed.
 
+## Start with a review card
+
+Generate a short, local Markdown report separately from the detailed report:
+
+```bash
+python skills/qa-session-lead/scripts/qa.py report .qa/demo/session.json \
+  --target-build fixture-v1 --review-card --out .qa/review-card.md
+```
+
+It puts the declared-check gate and evidence audit first, counts unreached checks, and highlights one recorded result (failure before blocked or inconclusive, then severity and criticality). Add `--control CHECK_ID` only when you have identified a relevant recorded passing comparison. The card does not assume a pass is a useful control.
+
+Card links always require producer-recorded matching digests. The card prefers a retained diagnostic to exit metadata, only links approved local paths with supported text/image extensions, and withholds links for the wrong build, a nonterminal session, or any audit issue for that check. Use the normal report and detailed audit to inspect other paths and all reasons. Open the card in a local Markdown viewer that supports relative file links. Keep it and its evidence together and private; the card is not a redactor or a GitHub summary. Report exit 0 means the card was written, not that checks passed.
+
 ## Optional GitHub Actions summary
 
 Add this after your existing QA steps in a trusted workflow. Check out QA Pack into the job as an authorized dependency and arrange for the session and its reviewed evidence to exist first. Choose the shipping build from the workflow's own source of truth; the commit SHA below is suitable only when your QA session uses that same SHA as its build ID.
