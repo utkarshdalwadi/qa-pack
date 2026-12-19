@@ -6,17 +6,14 @@ Start with a short smoke test or fix retest. The skills use your agent's existin
 
 ## Start in your project
 
-Clone this repository with authorized GitHub access, then copy the complete skill folders into your project:
+Clone this repository with authorized GitHub access. From the checkout, preview and then apply a local installation:
 
 ```bash
-git clone https://github.com/utkarshdalwadi/qa-pack.git
-cd qa-pack
-mkdir -p /path/to/your-project/.agents/skills
-cp -R skills/qa-session-lead skills/qa-issue-report skills/qa-release-call \
-  /path/to/your-project/.agents/skills/
+python tools/install.py --project "/path/to/your-project" --agent codex
+python tools/install.py --project "/path/to/your-project" --agent codex --apply
 ```
 
-For Claude Code, use `.claude/skills/` instead. Keep scripts, references, assets, and metadata together. Add `.qa/` and `.qa-agent/` to the target project's `.gitignore` before saving local context or evidence. Keep credentials out of prompts and profiles.
+Use `claude-code` or `opencode` to target those agents. The [install guide](docs/install.md) covers Windows paths, selected skills, and how the installer handles existing files. Add `.qa/` and `.qa-agent/` to the target project's `.gitignore` before saving evidence. Keep credentials out of prompts and profiles.
 
 Open your agent in the target project and ask:
 
