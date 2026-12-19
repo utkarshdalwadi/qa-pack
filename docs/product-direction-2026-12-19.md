@@ -26,6 +26,8 @@ This is not signed provenance: an untrusted actor who can replace both the recor
 
 Locally, 79 repository tests passed. The synthetic orders run passed four declared API checks and matched eight evidence files in strict mode. Editing one saved attachment caused a digest mismatch, made the audit exit 1, and changed the declared-check report from GO to HOLD. The counts-only summary was exercised against a local stand-in for the GitHub summary file. A hosted GitHub Actions run, live product pilot, and comparative adoption results are not yet verified.
 
+A [controlled synthetic handoff pilot](../evals/handoff-pilot-2026-12-19.md) found the same defect in both arms and did not show faster review with QA Pack. Strict evidence auditing caught an edited attachment. The next target is a shorter review card and a repeated measurement on a distinct real workflow before making adoption claims.
+
 ## Priorities and decision gates
 
 1. **Now: make the handoff inspectable.** Run on clean, missing, changed, wrong-build, and legacy evidence. Keep old records readable; no vendor credential, paid dependency, or repository visibility change.

@@ -124,7 +124,11 @@ Pause affected work and preserve evidence when:
 
 Use [session-record.md](references/session-record.md). Validate recorded JSON/Markdown with `scripts/qa.py validate`. Use separate check, defect, and execution IDs; reject duplicate check IDs instead of overwriting observations. For retries, retain earlier evidence and assign distinct execution IDs. Write `.qa/sessions/<date>-<slug>.md` when the user requested a recorded session and the project is writable; otherwise return the Markdown in chat.
 
-Summarize:
+Lead with a short review card: **exact build and environment, disposition, one direct reproduction, expected vs actual, and its evidence link**. Add one passing control if it isolates the defect. The first reproduction must stand on its own without a local helper, absolute path, or installed skill where a direct command or visible interaction works. Put the full matrix and optional tooling after this card.
+
+Do not claim a source-level cause without retaining or citing the inspected source location. Do not assert that money, files, or data did not change unless that effect was instrumented or directly checked; name the paths that were not exercised instead. Verify that replay IDs point to the intended original check, not a similar case.
+
+Summarize the detailed record:
 
 ```text
 Mode | Build | Environment | Duration | Charters
