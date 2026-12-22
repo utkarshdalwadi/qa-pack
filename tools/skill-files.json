@@ -31,6 +31,7 @@
     "scripts/junit_import.py",
     "scripts/qa.py",
     "scripts/records.py",
+    "scripts/result_formats.py",
     "scripts/session_merge.py"
   ]
 }

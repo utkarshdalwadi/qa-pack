@@ -1,4 +1,4 @@
-"""Map a bounded JUnit XML report onto already declared QA checks."""
+"""Map bounded JUnit, TRX or Flutter test reports onto already declared QA checks."""
 from __future__ import annotations
 
 from collections import Counter, defaultdict
@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 import re
 from xml.etree import ElementTree
+
+from result_formats import flutter_cases, trx_cases
 
 MAX_XML_BYTES = 4 * 1024 * 1024
 MAX_REPORTS = 16
@@ -33,7 +35,7 @@ def _tag(element):
     return element.tag.rsplit('}', 1)[-1].lower()
 
 
-def _cases(raw, wanted):
+def _junit_cases(raw, wanted, limit=MAX_CASES):
     try:
         text = raw.decode('utf-8-sig')
     except UnicodeDecodeError as error:
@@ -60,7 +62,7 @@ def _cases(raw, wanted):
             if tag != 'testcase':
                 continue
             count += 1
-            if count > MAX_CASES:
+            if count > limit:
                 raise ValueError('JUnit report contains too many test cases')
             uid = (element.get('classname', ''), element.get('name'))
             if uid in wanted:
@@ -102,7 +104,7 @@ def _mapping(path, declared):
 
 def _outcome(matches, product_assertion):
     ambiguous = ('inconclusive', 'retry_or_duplicate',
-                 'JUnit recorded repeated attempts or duplicate identities. Inspect before accepting any pass.')
+                 'The report recorded repeated attempts or duplicate identities. Inspect before accepting any pass.')
     if len(matches) != 1:
         return ambiguous
     case = matches[0]
@@ -124,12 +126,12 @@ def _outcome(matches, product_assertion):
         or case.get('result') is not None
         or status not in ('', 'run', 'pass', 'passed', 'success', 'skip', 'skipped', 'notrun', 'disabled', 'fail', 'failed', 'error')
     ):
-        return 'inconclusive', 'ambiguous_status', 'JUnit status is contradictory or not supported.'
+        return 'inconclusive', 'ambiguous_status', 'The reported status is contradictory or not supported.'
     if (status in ('pass', 'passed', 'success') and flags
         or status in ('skip', 'skipped', 'notrun', 'disabled') and set(flags) - {'skipped'}
         or status in ('fail', 'failed') and flags != ['failure']
         or status == 'error' and flags != ['error']):
-        return 'inconclusive', 'ambiguous_status', 'JUnit status does not agree with the outcome element.'
+        return 'inconclusive', 'ambiguous_status', 'The reported status does not agree with the outcome element.'
     if flags == ['skipped'] or status in ('skip', 'skipped', 'notrun', 'disabled'):
         return 'blocked', 'runner_skip', 'The runner explicitly skipped or did not execute this case.'
     if flags == ['error']:
@@ -137,18 +139,29 @@ def _outcome(matches, product_assertion):
     if flags == ['failure']:
         if product_assertion:
             return 'fail', 'runner_failure', 'The runner reported failure for a mapped product assertion.'
-        return 'inconclusive', 'unclassified_failure', 'JUnit failure was not explicitly mapped as a product assertion.'
-    return 'pass', 'runner_pass', 'A single mapped JUnit result reported a pass without retry markers.'
+        return 'inconclusive', 'unclassified_failure', 'The reported failure was not explicitly mapped as a product assertion.'
+    return 'pass', 'runner_pass', 'A single mapped result reported a pass without retry markers.'
 
 
-def prepare_import(plan, *, report_paths, map_path, build, environment):
+FORMATS = {
+    'junit': (_junit_cases, 'JUnit'),
+    'trx': (trx_cases, 'TRX'),
+    'flutter': (flutter_cases, 'Flutter JSON'),
+}
+
+
+def prepare_import(plan, *, report_paths, map_path, build, environment, fmt='junit'):
     """Return observations and redacted-scope metadata bytes, without writing files."""
+    if fmt not in FORMATS:
+        raise ValueError('Report format must be junit, trx or flutter')
+    read_cases, label = FORMATS[fmt]
+    producer = 'qa-pack-' + fmt
     if build != plan['build'] or environment != plan['environment']:
-        raise ValueError('JUnit source build and environment must match the plan')
+        raise ValueError(f'{label} source build and environment must match the plan')
     declared = {item['id']: item for item in plan['checks']}
     mapped = _mapping(map_path, declared)
     if not 0 < len(report_paths) <= MAX_REPORTS:
-        raise ValueError('Provide between 1 and 16 JUnit reports')
+        raise ValueError(f'Provide between 1 and 16 {label} reports')
     seen, input_digests = set(), []
     matches = defaultdict(list)
     count = 0
@@ -156,15 +169,15 @@ def prepare_import(plan, *, report_paths, map_path, build, environment):
     for report_path in report_paths:
         resolved = Path(report_path).resolve(strict=True)
         if resolved in seen:
-            raise ValueError('Do not pass the same JUnit report path twice')
+            raise ValueError(f'Do not pass the same {label} report path twice')
         seen.add(resolved)
-        raw = _bounded(resolved, MAX_XML_BYTES, 'JUnit report')
+        raw = _bounded(resolved, MAX_XML_BYTES, f'{label} report')
         digest = hashlib.sha256(raw).hexdigest()
         input_digests.append(digest)
-        in_report, size = _cases(raw, wanted)
+        in_report, size = read_cases(raw, wanted, MAX_CASES)
         count += size
         if count > MAX_CASES:
-            raise ValueError('Combined JUnit reports contain too many test cases')
+            raise ValueError(f'Combined {label} reports contain too many test cases')
         for uid, cases in in_report.items():
             matches[uid].extend((case, digest) for case in cases)
     observations, snapshots = [], {}
@@ -178,15 +191,15 @@ def prepare_import(plan, *, report_paths, map_path, build, environment):
         counts[code] += 1
         # The snapshot is a fixed-field extraction rather than a copy of XML.
         # Do not retain test names, logs, messages, properties or stack traces.
-        metadata = {'schema_version': 1, 'producer': 'qa-pack-junit', 'source_digests': sorted({digest for _, digest in matching}),
+        metadata = {'schema_version': 1, 'producer': producer, 'source_digests': sorted({digest for _, digest in matching}),
                     'matching_entries': len(matching), 'classification': code}
         data = (json.dumps(metadata, indent=2, sort_keys=True) + '\n').encode('utf-8')
-        ref = 'evidence/junit-' + hashlib.sha256(key.encode('utf-8')).hexdigest() + '.json'
+        ref = f'evidence/{fmt}-' + hashlib.sha256(key.encode('utf-8')).hexdigest() + '.json'
         snapshots[ref] = data
         observation = {
             'id': key, 'outcome': outcome, 'provenance': 'reported', 'build': build,
             'environment': environment, 'reason': reason,
-            'evidence': [{'kind': 'json', 'ref': ref, 'producer': 'qa-pack-junit',
+            'evidence': [{'kind': 'json', 'ref': ref, 'producer': producer,
                           'redacted': True, 'sha256': hashlib.sha256(data).hexdigest()}],
         }
         if outcome == 'blocked':
@@ -194,7 +207,7 @@ def prepare_import(plan, *, report_paths, map_path, build, environment):
         if outcome == 'fail':
             observation['severity'] = declared[key].get('severity_on_fail', 'S2')
         observations.append(observation)
-    stats = {'schema_version': 1, 'source_digests': input_digests, 'source_cases': count,
+    stats = {'schema_version': 1, 'format': fmt, 'source_digests': input_digests, 'source_cases': count,
              'mapped_checks': len(mapped), 'unmapped_cases': count - sum(map(len, matches.values())),
              'classifications': dict(sorted(counts.items()))}
     return observations, snapshots, stats

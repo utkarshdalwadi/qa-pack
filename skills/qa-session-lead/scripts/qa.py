@@ -499,9 +499,12 @@ def main():
     audit.add_argument('--out', help='Write detailed JSON to a new local file.')
     audit.add_argument('--github-summary', action='store_true', help='Append aggregate counts to GITHUB_STEP_SUMMARY.')
     junit = commands.add_parser('import-junit', help='Import reported JUnit cases into an evidence-backed QA session.')
-    for flag in ('plan', 'mapping', 'source-build', 'source-environment', 'out'):
-        junit.add_argument('--' + flag, required=True)
-    junit.add_argument('--report', action='append', required=True, help='JUnit XML path; repeat for reports from the same build.')
+    results = commands.add_parser('import-results', help='Import JUnit XML, .NET TRX or Flutter/Dart JSON test results.')
+    results.add_argument('--format', required=True, choices=('junit', 'trx', 'flutter'))
+    for importer in (junit, results):
+        for flag in ('plan', 'mapping', 'source-build', 'source-environment', 'out'):
+            importer.add_argument('--' + flag, required=True)
+        importer.add_argument('--report', action='append', required=True, help='Report path; repeat for reports from the same build.')
     args = parser.parse_args()
     try:
         if args.action == 'init':
@@ -537,12 +540,13 @@ def main():
             print(f'Wrote {args.out}/session.md: {counts}; {len(record["coverage"]["not_reached"])} not reached. Use host tools and assemble --base for blocked browser/API checks.')
             outcomes = {r['outcome'] for r in record['results']}
             return 1 if 'fail' in outcomes else 2 if outcomes & {'blocked', 'inconclusive'} or record['coverage']['not_reached'] else 0
-        elif args.action == 'import-junit':
+        elif args.action in ('import-junit', 'import-results'):
+            fmt = getattr(args, 'format', 'junit')
             plan_data = read_json(args.plan)
             validate_plan(plan_data)
             observations, snapshots, stats = prepare_junit_import(
                 plan_data, report_paths=args.report, map_path=args.mapping,
-                build=args.source_build, environment=args.source_environment)
+                build=args.source_build, environment=args.source_environment, fmt=fmt)
             record = assemble(plan_data, observations)
             destination = Path(args.out)
             destination.mkdir(parents=True, exist_ok=False)
@@ -552,9 +556,9 @@ def main():
                 with path.open('xb') as stream:
                     stream.write(content)
             write_json(destination / 'observations.json', observations)
-            write_json(destination / 'junit-import.json', stats)
+            write_json(destination / f'{fmt}-import.json', stats)
             write_json(destination / 'session.json', record)
-            print(f'Imported {len(observations)} mapped JUnit observations; '
+            print(f'Imported {len(observations)} mapped {fmt} observations; '
                   f'{len(record["coverage"]["not_reached"])} declared checks not reached. '
                   'Review the record; successful import does not mean the tests passed.')
         elif args.action == 'audit-evidence':
