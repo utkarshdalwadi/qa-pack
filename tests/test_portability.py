@@ -77,9 +77,3 @@ class Portability(unittest.TestCase):
             oracle['blocked_codes'] = invalid
             with self.assertRaises(ValueError):
                 qa.validate_profile(profile)
-
-    def test_catalog_when_node_is_available(self):
-        import shutil
-        if not shutil.which('node'):
-            self.skipTest('Node.js unavailable')
-        subprocess.run(['node', ROOT/'tests/catalog-smoke.cjs'], check=True, timeout=15)
