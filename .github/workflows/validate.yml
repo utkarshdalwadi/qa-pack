@@ -1,8 +1,10 @@
 name: Validate
 
+# Runs only when started by hand from the Actions tab, so private-repo
+# Actions minutes are not used on every push. Run the same check locally:
+#   python -m unittest discover -s tests -v
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
