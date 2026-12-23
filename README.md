@@ -6,7 +6,7 @@ Start with a short smoke test or fix retest. The skills use your agent's existin
 
 ## Choose a target
 
-Open the [workflow catalog](docs/catalog-and-pages.md) to tailor a prompt to your system. QA Pack can use any reviewed command-line runner and accept observations from other tools or operators. See [target guidance](skills/qa-session-lead/references/targets.md) for stack discovery, custom scopes, skip codes and required drivers.
+The workflow catalog that builds a prompt for your stack now lives in the separate `qa-pack-site` repository. QA Pack can use any reviewed command-line runner and accept observations from other tools or operators. See [target guidance](skills/qa-session-lead/references/targets.md) for stack discovery, custom scopes, skip codes and required drivers.
 
 Try a Python SQLite rollback and a Node.js worker redelivery check from the repository root. Inspect [the profile](examples/mixed/profile.json) and its two local fixtures first. The external broker check intentionally remains blocked until a real broker is verified.
 
@@ -78,6 +78,6 @@ Run the repository checks with:
 python -m unittest discover -s tests -v
 ```
 
-See the [current product review](docs/product-review-2026-11-06.md) for priorities and limits, [current validation](evals/validation-2026-11-06.md) for 66 automated checks and independent exercises, and the [historical baseline review](docs/practical-review.md) for earlier findings.
+The [product direction](docs/product-direction-2026-12-19.md) is the current roadmap. The December pilot notes are in [evals/](evals/). Earlier reviews, validation notes and agent exercises are in the repository history before 2026-12-22.
 
 Licensed under [MIT](LICENSE).

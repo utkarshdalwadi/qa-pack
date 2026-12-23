@@ -24,13 +24,18 @@
     "references/solo-workflow.md",
     "references/targets.md",
     "references/task-presets.md",
+    "scripts/common.py",
     "scripts/diagnostics.py",
     "scripts/diff_sessions.py",
     "scripts/discovery.py",
     "scripts/evidence_audit.py",
     "scripts/junit_import.py",
+    "scripts/planning.py",
     "scripts/qa.py",
     "scripts/records.py",
+    "scripts/reporting.py",
+    "scripts/result_formats.py",
+    "scripts/runner.py",
     "scripts/session_merge.py"
   ]
 }

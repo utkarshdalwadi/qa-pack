@@ -1,6 +1,6 @@
 # Bring your existing tests into QA Pack
 
-QA Pack does not replace your runner. Import a UTF-8 JUnit report into an existing QA Pack plan by mapping exact testcase identities to declared checks. The import is read-only with respect to the application and the input report.
+QA Pack does not replace your runner. Import a UTF-8 JUnit, .NET TRX or Flutter/Dart JSON report into an existing QA Pack plan by mapping exact testcase identities to declared checks. The import is read-only with respect to the application and the input report.
 
 ## Run the optional demo
 
@@ -59,3 +59,25 @@ For a mixed run, place a new continuation record in the importer output director
 ## Verification for this revision
 
 The local Python suite ran 93 tests. The Node.js 24 fixture generated actual JUnit XML for both scenarios: the healthy run imported two passes and one blocked mobile check; the faulty run imported one pass, one declared product failure and the same blocked mobile check. The browser check was not reached in either. The strict evidence audit matched all three snapshots in both runs, while both declared release gates correctly remained HOLD. A mixed-run regression verified that importing a reported result preserved the original command record without executing that command a second time. Maven, hosted CI, Windows and live browser/device coverage were not exercised in this revision.
+
+## .NET TRX and Flutter reports
+
+`import-results` takes the same plan, mapping and build flags as `import-junit`, plus `--format junit|trx|flutter`. Every format goes through the same classifier, so skips, errors, retries and duplicate identities are treated the same way, and no messages, output or stack traces are copied.
+
+**.NET (TRX):** produce the report with `dotnet test --logger "trx;LogFileName=results.trx"`. Map `classname` to the test's class from its definition (any `, Assembly, Version=...` suffix is dropped) and `name` to the result's `testName`. `Passed` is a pass, `Failed` a failure, `NotExecuted` a skip, and `Error`, `Timeout` or `Aborted` a runner error. Any other outcome, such as `Inconclusive`, stays inconclusive.
+
+```bash
+python skills/qa-session-lead/scripts/qa.py import-results --format trx \
+  --plan .qa/plan.json --report TestResults/results.trx --mapping .qa/trx-map.json \
+  --source-build api-1.4.2 --source-environment staging --out .qa/imported-api
+```
+
+**Flutter or Dart:** save the machine-readable output with `flutter test --machine > results.json` (or `dart test --reporter json`). Map `classname` to the test file from `test/` onward, such as `test/cart_test.dart`, and `name` to the full test name, including its group names. Hidden loading entries are ignored, plain progress lines are skipped, and a test that started without finishing stays inconclusive.
+
+```bash
+python skills/qa-session-lead/scripts/qa.py import-results --format flutter \
+  --plan .qa/plan.json --report results.json --mapping .qa/flutter-map.json \
+  --source-build app-1.6.0+8 --source-environment local --out .qa/imported-app
+```
+
+These two readers are tested against small hand-written reports in `tests/test_result_formats.py`, not yet against output from a real project.
