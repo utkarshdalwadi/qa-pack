@@ -28,7 +28,7 @@ Classify timed-out checks as blocked or inconclusive. Classify skipped checks as
 
 Do not calculate a coverage percentage unless a declared capability inventory provides a denominator. Otherwise list tested and unreached areas.
 
-Validate structured session records with the installed `qa-session-lead/scripts/qa.py validate` when available; run its `report` command for a conservative initial gate, then independently review the evidence and context. Legacy records without declared critical inventory need a gap assessment. Structural validation never proves evidence authenticity.
+Validate structured session records with the installed `qa-session-lead/scripts/qa.py validate` when available; run its `report` command for a conservative initial gate, then independently review the evidence and context. Legacy records without declared critical inventory need a gap assessment. Structural validation never proves evidence authenticity. Where supported, also run the session lead's `audit-evidence` against the intended build before relying on local files. Missing, changed, or unverifiable artifacts are review gaps, not proof of a product defect. A matching digest does not establish authenticity or release readiness.
 
 Check observation times, artifact provenance, expected behavior, target/build identity, role/environment consistency, contradictory results, and unresolved retries. Do not use an old PASS to conceal a newer FAIL. Missing artifacts or unsupported expectations are unverified. Diff prior session records when available. Fewer findings alongside less coverage is not evidence of improvement.
 

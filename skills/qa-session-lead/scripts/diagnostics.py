@@ -176,7 +176,7 @@ def collect_diagnostics(specs, *, project_root, output_dir, started_at,
             response['evidence'].append({'kind': spec['kind'], 'ref': ref,
                                         'producer': 'qa-pack-diagnostics', 'observed_at': observed,
                                         'redacted': True, 'sanitization': 'caller_attested',
-                                        'source_path': spec['path']})
+                                        'source_path': spec['path'], 'sha256': hashlib.sha256(content).hexdigest()})
             response['total_bytes'] += len(content)
             entry.update(status='collected', ref=ref, bytes=len(content),
                          reason='Caller attests this report is sanitized; collector does not redact or verify safety. Check outcome and scope are unchanged.')

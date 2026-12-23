@@ -1,0 +1,36 @@
+{
+  "qa-issue-report": [
+    "SKILL.md",
+    "agents/openai.yaml",
+    "evals/evals.json",
+    "references/connectors.md",
+    "references/triage.md"
+  ],
+  "qa-release-call": [
+    "SKILL.md",
+    "agents/openai.yaml",
+    "evals/evals.json",
+    "references/report-template.md"
+  ],
+  "qa-session-lead": [
+    "SKILL.md",
+    "agents/openai.yaml",
+    "assets/profile.example.yml",
+    "assets/profile.minimal.json",
+    "evals/evals.json",
+    "references/capability-matrix.md",
+    "references/playbooks.md",
+    "references/session-record.md",
+    "references/solo-workflow.md",
+    "references/targets.md",
+    "references/task-presets.md",
+    "scripts/diagnostics.py",
+    "scripts/diff_sessions.py",
+    "scripts/discovery.py",
+    "scripts/evidence_audit.py",
+    "scripts/junit_import.py",
+    "scripts/qa.py",
+    "scripts/records.py",
+    "scripts/session_merge.py"
+  ]
+}

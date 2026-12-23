@@ -1,6 +1,6 @@
 ---
 name: qa-session-lead
-description: Runs a solo, risk-based QA workflow against a running or locally startable product by discovering context, planning coverage, executing available browser/API/command checks, recording evidence, and retesting fixes. Use for full QA passes, smoke tests, change verification, acceptance checks, solo testing, or replacing routine manual testing effort. Guide humans only where execution tools cannot operate. Do not use only to write one bug report, fix code, or assess already completed results.
+description: Runs a solo, risk-based QA workflow against a running or locally startable product by discovering context, planning coverage, executing available project runners and tool checks across stacks, recording evidence, and retesting fixes. Use for full QA passes, smoke tests, change verification, acceptance checks, solo testing, or replacing routine manual testing effort. Guide humans only where execution tools cannot operate. Do not use only to write one bug report, fix code, or assess already completed results.
 ---
 
 # QA Session Lead
@@ -21,11 +21,11 @@ Establish the target, environment, exact build, role, and authorization from the
 
 Load [solo-workflow.md](references/solo-workflow.md) for discovery, bring-up, the portable workbench, and tool-result assembly. Load [task-presets.md](references/task-presets.md) to select smoke, change, retest, acceptance, exploratory, or release work. Keep scope proportional to the task and time budget.
 
-Inspect repository instructions, relevant code changes, specs, existing tests, routes, and documented startup commands. Reuse an available target, or bring up authorized local/staging dependencies using project instructions. Discover the tool surface before delegating work to the human. Record unavailable browser, API, mobile, or dependency access precisely and continue the executable checks.
+Use [target guidance](references/targets.md) for mixed stacks, custom runners, desktop, mobile, data, services, infrastructure, games and hardware. Inspect repository instructions, relevant code changes, specs, existing tests, routes, and documented startup commands. Reuse an available target, or bring up authorized local/staging dependencies using project instructions. Discover the tool surface before delegating work to the human. Record unavailable browser, API, mobile, or dependency access precisely and continue the executable checks.
 
 Build a declared check inventory with stable IDs, expected behavior, affected roles, scope, and criticality. Include discovered surfaces outside the initial profile. Never treat a generated inventory as proof of exhaustive coverage. Track change-to-check and acceptance-to-check relationships. Automate repeatable safe checks through existing tools and retain targeted manual exploration for uncovered behavior.
 
-Use `scripts/qa.py` for `init`, `discover`, `plan`, `run`, `assemble`, `validate`, and `report`; use `assemble --base` to add new observations to a completed command session without rerunning completed checks; use `scripts/diff_sessions.py` to compare records. Create new output files/directories so records stay immutable. Review code and side effects before invoking command plans; `--execute-reviewed` is an execution switch, not new authorization. The CLI is not a sandbox and cannot itself run browser/mobile checks.
+Use `scripts/qa.py` for `init`, `discover`, `plan`, `run`, `assemble`, `validate`, and `report`; use `assemble --base` to add new observations to a completed command session without rerunning completed checks; use `scripts/diff_sessions.py` to compare records. Create new output files/directories so records stay immutable. Review code and side effects before invoking command plans; `--execute-reviewed` is an execution switch, not new authorization. The CLI is not a sandbox and cannot itself run browser/mobile checks. Use `import-junit` for existing runner reports with explicit selected external-check mapping and separately verified build/environment. Imported results are reported evidence; do not infer retries or coverage that the source cannot show.
 
 ## 3. Set the operating mode
 
@@ -124,7 +124,11 @@ Pause affected work and preserve evidence when:
 
 Use [session-record.md](references/session-record.md). Validate recorded JSON/Markdown with `scripts/qa.py validate`. Use separate check, defect, and execution IDs; reject duplicate check IDs instead of overwriting observations. For retries, retain earlier evidence and assign distinct execution IDs. Write `.qa/sessions/<date>-<slug>.md` when the user requested a recorded session and the project is writable; otherwise return the Markdown in chat.
 
-Summarize:
+Lead with a short review card: **exact build and environment, disposition, one direct reproduction, expected vs actual, and its evidence link**. Add one passing control if it isolates the defect. The first reproduction must stand on its own without a local helper, absolute path, or installed skill where a direct command or visible interaction works. Put the full matrix and optional tooling after this card. For a saved workbench session, `report --review-card` writes a private evidence index with a digest-checked attachment link; add the direct reproduction and actual observations yourself where they were recorded.
+
+Do not claim a source-level cause without retaining or citing the inspected source location. Do not assert that money, files, or data did not change unless that effect was instrumented or directly checked; name the paths that were not exercised instead. Verify that replay IDs point to the intended original check, not a similar case.
+
+Summarize the detailed record:
 
 ```text
 Mode | Build | Environment | Duration | Charters

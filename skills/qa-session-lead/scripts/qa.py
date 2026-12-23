@@ -4,22 +4,26 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import hashlib
+import html
 import json
 import os
 from pathlib import Path
-from urllib.parse import urlsplit
-import shutil
+from urllib.parse import quote, urlsplit
+from discovery import inventory
+import re
 import signal
 import subprocess
 import sys
 import time
 
-from records import SCOPES, load_record, unique_items, validate_record
+from records import valid_scope, has_oracle, load_record, unique_items, validate_record
 from diagnostics import collect_diagnostics, validate_diagnostic_specs
+from evidence_audit import audit as audit_evidence, summary as evidence_summary
+from junit_import import prepare_import as prepare_junit_import
 from session_merge import merge_session
 
 PRESETS = {'smoke', 'change', 'retest', 'acceptance', 'exploratory', 'release'}
-SKIP = {'.git', '.qa', '.qa-agent', 'node_modules', '.venv', 'venv', '__pycache__', 'build', 'dist', 'bin', 'obj'}
+
 
 
 class RunInterrupted(BaseException):
@@ -54,43 +58,6 @@ def write_json(path, value):
         stream.write('\n')
 
 
-def inventory(root):
-    root = Path(root).resolve()
-    if not root.is_dir():
-        raise ValueError('project root must exist')
-    manifests, specs, tests = [], [], []
-    inspected = 0
-    truncated = False
-    for directory, dirs, files in os.walk(root, followlinks=False):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP and not Path(directory, d).is_symlink())
-        for name in sorted(files):
-            path = Path(directory, name)
-            if path.is_symlink():
-                continue
-            inspected += 1
-            if inspected > 20000:
-                truncated = True
-                break
-            rel = str(path.relative_to(root))
-            if name in ('package.json', 'pubspec.yaml', 'pyproject.toml', 'requirements.txt', 'pom.xml', 'go.mod', 'Cargo.toml') or path.suffix in ('.csproj', '.sln'):
-                manifests.append(rel)
-            if 'openapi' in name.lower() or 'swagger' in name.lower() or 'acceptance' in name.lower():
-                specs.append(rel)
-            if name.startswith('test_') or re_test_name(name):
-                tests.append(rel)
-        if truncated:
-            break
-    return {'schema_version': 1, 'root': str(root), 'discovered_at': now(), 'manifests': manifests,
-            'specification_candidates': specs, 'test_candidates': tests[:500], 'scan_truncated': truncated,
-            'test_list_truncated': len(tests) > 500,
-            'available_executables': [x for x in ('python', 'python3', 'node', 'npm', 'dotnet', 'flutter', 'go', 'adb') if shutil.which(x)],
-            'note': 'File presence is discovery evidence, not executed coverage. Inspect commands and criteria before running.'}
-
-
-def re_test_name(name):
-    return any(x in name for x in ('.test.', '.spec.', 'Tests.'))
-
-
 def validate_profile(profile):
     if not isinstance(profile, dict) or type(profile.get('schema_version')) is not int or profile.get('schema_version') != 1:
         raise ValueError('profile requires schema_version 1')
@@ -105,9 +72,9 @@ def validate_profile(profile):
         raise ValueError('profile needs at least one declared check')
     for item in checks.values():
         for name in ('title', 'oracle', 'scope'):
-            if not item.get(name):
+            if not item.get(name) or (name == 'oracle' and not has_oracle(item[name])):
                 raise ValueError(f'{item["id"]}: requires {name}')
-        if not isinstance(item['title'], str) or item['scope'] not in SCOPES:
+        if not isinstance(item['title'], str) or not valid_scope(item['scope']):
             raise ValueError('check title and scope must be strings')
         if type(item.get('critical')) is not bool:
             raise ValueError(f'{item["id"]}: critical must be declared true or false')
@@ -131,6 +98,10 @@ def validate_profile(profile):
             fails = item['oracle'].get('product_fail_codes', [])
             if type(code) is not int or not isinstance(fails, list) or any(type(x) is not int for x in fails) or code in fails:
                 raise ValueError('oracle pass/failure exit codes must be distinct integers')
+            blocked = item['oracle'].get('blocked_codes', [])
+            if (not isinstance(blocked, list) or any(type(x) is not int or x < 0 for x in blocked)
+                    or set(blocked).intersection([code, *fails])):
+                raise ValueError('blocked_codes must be nonnegative integers distinct from pass and failure codes')
             timeout = item.get('timeout_seconds', 60)
             if type(timeout) not in (int, float) or not 0 < timeout <= 3600:
                 raise ValueError('timeout_seconds must be greater than zero and at most 3600')
@@ -242,7 +213,10 @@ def execute(plan, out):
             artifact = 'evidence/' + artifact_name
             write_json(out / artifact, {'check_id': key, 'producer': 'qa-pack-command', 'observed_at': result['observed_at'],
                                         'redacted': True, 'output_policy': 'stdout and stderr were not captured; metadata only', **meta})
-            result['evidence'] = [{'kind': 'json', 'ref': artifact, 'producer': 'qa-pack-command', 'redacted': True}]
+            result['evidence'] = [{
+                'kind': 'json', 'ref': artifact, 'producer': 'qa-pack-command', 'redacted': True,
+                'sha256': hashlib.sha256((out / artifact).read_bytes()).hexdigest(),
+            }]
             if check.get('diagnostic_artifacts'):
                 diagnostic = collect_diagnostics(check['diagnostic_artifacts'], project_root=plan['root'],
                     output_dir=out / 'evidence' / 'diagnostics' / artifact_name[:-5],
@@ -251,6 +225,10 @@ def execute(plan, out):
                 result['diagnostics'] = diagnostic['diagnostics']
             if meta['status'] in ('unavailable', 'timed_out'):
                 result.update(outcome='blocked', subtype='dependency', reason=meta['status'])
+                blocked.append(key)
+            elif meta['exit_code'] in check['oracle'].get('blocked_codes', []):
+                result.update(outcome='blocked', subtype='dependency',
+                              reason='Runner reported a missing prerequisite or skipped check')
                 blocked.append(key)
             elif meta['exit_code'] == check['oracle'].get('pass_code', 0):
                 result.update(outcome='pass', reason='Declared command exit oracle satisfied; scope is limited to this check')
@@ -328,7 +306,10 @@ def recommendation(record, target_build, evidence_root=None):
     if not set(results).issubset(items):
         raise ValueError('result IDs must be in the declared inventory')
     critical = [x['id'] for x in inv if x.get('critical') is True]
-    if not critical or all(items[key].get('scope') in ('unit', 'build', 'lint', 'static') for key in critical):
+    def supporting_only(scope):
+        return scope in ('unit', 'build', 'lint', 'static') or scope.startswith('custom:')
+
+    if not critical or all(supporting_only(items[key].get('scope', 'static')) for key in critical):
         return ('HOLD' if reasons else 'GAP ASSESSMENT'), reasons or ['No critical product checks declared; suite success alone does not establish release readiness.']
     if record.get('execution_state') in ('running', 'queued', 'cancelled', 'timed_out', 'failed', 'blocked'):
         reasons.append('Execution is not complete; resume missing checks and freeze a terminal record.')
@@ -347,12 +328,12 @@ def recommendation(record, target_build, evidence_root=None):
             reasons.append(f'{result["id"]} has no failure severity; triage its impact before release review.')
         if result.get('outcome') == 'fail' and result.get('severity') == 'S1':
             reasons.append(f'S1 {result["id"]} remains open; fix or contain it and retest.')
-        if result.get('outcome') in ('pass', 'fail') and (not result.get('evidence') or not result.get('oracle')):
+        if result.get('outcome') in ('pass', 'fail') and (not result.get('evidence') or not has_oracle(result.get('oracle'))):
             reasons.append(f'{result["id"]} lacks oracle or evidence; attach supporting verification.')
         if evidence_root is not None:
             for artifact in result.get('evidence', []):
                 ref = artifact['ref']
-                if ref.startswith(('https://', 'http://', 'tool:', 'mcp:')) or not (Path(evidence_root) / ref).resolve().is_file():
+                if ref.startswith(('https://', 'http://', 'tool:', 'mcp:')) or not (Path(evidence_root) / ref.replace('\\', '/')).resolve().is_file():
                     reasons.append(f'{result["id"]} evidence cannot be inspected locally; materialize or verify the artifact before release review.')
         if any(x.get('redacted') is not True for x in result.get('evidence', [])):
             reasons.append(f'{result["id"]} evidence is not cleared for sharing; redact it.')
@@ -370,7 +351,98 @@ def recommendation(record, target_build, evidence_root=None):
     return 'GO', ['All declared checks passed for this artifact and scope; use human release authority and declared rollback controls.']
 
 
-def render(record, target_build=None, evidence_root=None, display_root=None):
+def declared_gate(record, target_build, record_dir, evidence_check):
+    verdict, reasons = recommendation(record, target_build, record_dir)
+    if evidence_check and evidence_check['blocking_findings']:
+        reasons = [] if verdict == 'GO' else reasons
+        verdict = 'HOLD'
+        reasons.append('Evidence audit needs review; run audit-evidence for the local details.')
+    return verdict, reasons
+
+
+def _review_text(value, limit=170):
+    # Treat the record as data, never as Markdown, HTML or terminal controls.
+    clean = ' '.join(''.join(char if char.isprintable() else ' ' for char in str(value)).split())
+    if len(clean) > limit:
+        clean = clean[:limit - 1] + '…'
+    return re.sub(r'([\\`*_{}\[\]()#!|~:.@/])', r'\\\1', html.escape(clean, quote=False))
+
+
+def _review_attachment(result, audit, record_dir, display_dir):
+    rows = [row for row in audit['findings'] if row.get('check') == result['id']]
+    if any(row['status'] in ('wrong_build', 'nonterminal_record') for row in audit['findings']):
+        return 'Evidence link withheld: verify build and execution status first.'
+    artifacts = result.get('evidence', [])
+    matches = [row['attachment'] for row in rows if row['status'] == 'matched']
+    if not matches:
+        return 'No matching local attachment. Inspect the evidence audit.'
+    if any(row['blocking'] for row in rows):
+        return 'Evidence link withheld: check-specific evidence needs review.'
+    matches = [n for n in matches if Path(artifacts[n - 1]['ref']).suffix.lower()
+               in {'.json', '.txt', '.log', '.png', '.jpg', '.jpeg', '.webp'}]
+    if not matches:
+        return 'Matching attachments are not linked by this card; inspect them from the session.'
+    # Prefer a retained diagnostic to command exit metadata, if both exist.
+    slot = min(matches, key=lambda n: artifacts[n - 1].get('producer') == 'qa-pack-command')
+    target = Path(os.path.abspath(record_dir / artifacts[slot - 1]['ref'].replace(chr(92), '/')))
+    try:
+        rel = Path(os.path.relpath(target, display_dir)).as_posix()
+    except ValueError:
+        return 'Matching attachment on another volume; open it from the session directory.'
+    href = quote(rel if rel.startswith('../') else './' + rel, safe='/')
+    return f'[Open matched attachment {slot}]({href})'
+
+
+def render_review(record, target_build, record_dir, display_dir, audit, control_id=None):
+    """Compact local review entry point; never infer actual behavior from file hashes."""
+    verdict, reasons = declared_gate(record, target_build, record_dir, audit)
+    results = record.get('results', [])
+    inventory = {item['id']: item for item in record.get('inventory', [])}
+    critical = lambda result: inventory.get(result['id'], result).get('critical') is True
+    rank = {'fail': 0, 'blocked': 1, 'inconclusive': 2}
+    candidates = [result for result in results if result['outcome'] in rank]
+    focus = min(candidates, key=lambda r: (rank[r['outcome']], r.get('severity', 'S5'),
+                                          not critical(r), r['id']), default=None)
+    control = next((r for r in results if r['id'] == control_id and r['outcome'] == 'pass'), None)
+    if control_id is not None and control is None:
+        raise ValueError('--control must identify a recorded passing check')
+    counts = ', '.join(f'{sum(r["outcome"] == state for r in results)} {state}'
+                       for state in ('pass', 'fail', 'blocked', 'inconclusive'))
+    not_reached = len(record.get('coverage', {}).get('not_reached', []))
+    lines = ['# QA review card', '',
+             f'**{verdict}** (declared checks only) · evidence audit: **{audit["status"]}**',
+             f'Tested build: {_review_text(record.get("build", "unknown"))} · '
+             f'Expected build: {_review_text(target_build)} · '
+             f'Environment: {_review_text(record.get("environment", "unknown"))}',
+             f'Recorded: {counts}, {not_reached} not reached.', '']
+    if audit['blocking_findings']:
+        lines.extend([f'{audit["blocking_findings"]} evidence finding(s) need review. '
+                      'Links, when shown, establish matching bytes only.', ''])
+    if focus:
+        known = inventory.get(focus['id'], {})
+        title = focus.get('title') or known.get('title')
+        oracle = focus.get('oracle')
+        criterion = [f'Criterion: {_review_text(oracle)}'] if isinstance(oracle, str) and oracle.strip() else []
+        lines.extend([f'## First to review: {_review_text(focus["id"])} ({focus["outcome"]})',
+                      *([_review_text(title)] if title else []), *criterion,
+                      f'Recorded reason: {_review_text(focus.get("reason") or "Not recorded.")}',
+                      _review_attachment(focus, audit, record_dir, display_dir), ''])
+    elif not_reached or not results:
+        lines.extend(['No recorded failure to replay; inspect unreached checks in the session.', ''])
+    else:
+        lines.extend(['No failed, blocked or inconclusive result recorded.', ''])
+    if control:
+        lines.extend([f'Passing comparison (selected by reviewer): {_review_text(control["id"])}',
+                      _review_attachment(control, audit, record_dir, display_dir), ''])
+    evidence_note = 'Evidence audit needs review; run audit-evidence for the local details.'
+    note = evidence_note if audit['blocking_findings'] else reasons[0]
+    lines.extend(['First gate note: ' + _review_text(note),
+                  'Read the session and audit for full scope, expected and actual observations, and all gate reasons. '
+                  'This card does not run checks or approve release.', ''])
+    return '\n'.join(lines)
+
+
+def render(record, target_build=None, evidence_root=None, display_root=None, evidence_check=None):
     validate_record(record)
     lines = ['# QA session', '', f'Build: {record.get("build", "unknown")} | Environment: {record.get("environment", "unknown")}', '',
              '## Results', '', '| Check | Scope | Outcome | Reason |', '|---|---|---|---|']
@@ -383,7 +455,7 @@ def render(record, target_build=None, evidence_root=None, display_root=None):
         for artifact in item.get('evidence', []):
             ref = artifact['ref']
             if evidence_root is not None and display_root is not None and not (urlsplit(ref).scheme and not Path(ref).drive):
-                source = (Path(evidence_root) / ref).resolve()
+                source = (Path(evidence_root) / ref.replace('\\', '/')).resolve()
                 try:
                     ref = os.path.relpath(source, Path(display_root).resolve())
                 except ValueError:
@@ -397,7 +469,7 @@ def render(record, target_build=None, evidence_root=None, display_root=None):
               'Not reached: ' + ', '.join(record.get('coverage', {}).get('not_reached', [])), '',
               'Coverage is limited to declared checks. Unit/API results do not establish browser, mobile, accessibility, or security coverage.']
     if target_build is not None:
-        verdict, reasons = recommendation(record, target_build, evidence_root)
+        verdict, reasons = declared_gate(record, target_build, evidence_root, evidence_check)
         lines += ['', '## Declared-check gate', '', '**' + verdict + '**', 'Release review pending: this gate evaluates the declared checks, not the complete product.', ''] + ['- ' + x for x in reasons]
         lines += ['', 'A recommendation does not deploy, approve risk, close tickets, or prove undiscovered product paths.']
     return '\n'.join(lines) + '\n'
@@ -408,18 +480,35 @@ def main():
     commands = parser.add_subparsers(dest='action', required=True)
     init = commands.add_parser('init'); init.add_argument('--out', required=True)
     discover = commands.add_parser('discover'); discover.add_argument('--root', default='.'); discover.add_argument('--out', required=True)
+    discover.add_argument('--test-glob', action='append', default=[], help='Additional project-relative test pattern. Repeatable.')
+    discover.add_argument('--manifest-glob', action='append', default=[], help='Additional project-relative manifest pattern. Repeatable.')
     plan = commands.add_parser('plan'); plan.add_argument('--profile', required=True); plan.add_argument('--preset', choices=sorted(PRESETS), default='smoke', help='Filter checks by matching tags; release selects all declared checks.'); plan.add_argument('--budget-seconds', type=float, default=600); plan.add_argument('--out', required=True)
     collect = commands.add_parser('assemble'); collect.add_argument('--plan', required=True); collect.add_argument('--results', required=True); collect.add_argument('--out', required=True); collect.add_argument('--base', help='Continue a completed session, replacing only blocked placeholders and retaining evidence/history.')
     run = commands.add_parser('run'); run.add_argument('--plan', required=True); run.add_argument('--out', required=True); run.add_argument('--execute-reviewed', action='store_true')
     report = commands.add_parser('report'); report.add_argument('record'); report.add_argument('--target-build', required=True); report.add_argument('--out', required=True)
+    report.add_argument('--evidence-root', help='Existing common parent when auditing evidence from mixed or continued runs.')
+    report.add_argument('--require-digests', action='store_true', help='Require a matching SHA-256 for every linked file.')
+    report.add_argument('--review-card', action='store_true', help='Write a compact private review card with strictly audited links.')
+    report.add_argument('--control', help='Include this recorded passing check as a comparison in the review card.')
     validate = commands.add_parser('validate'); validate.add_argument('record')
+    audit = commands.add_parser('audit-evidence', help='Check local evidence without rerunning tests or uploading files.')
+    audit.add_argument('record')
+    audit.add_argument('--target-build', required=True)
+    audit.add_argument('--evidence-root', help='Existing common parent for the record and its local evidence.')
+    audit.add_argument('--require-digests', action='store_true', help='Require a matching SHA-256 for every linked file.')
+    audit.add_argument('--out', help='Write detailed JSON to a new local file.')
+    audit.add_argument('--github-summary', action='store_true', help='Append aggregate counts to GITHUB_STEP_SUMMARY.')
+    junit = commands.add_parser('import-junit', help='Import reported JUnit cases into an evidence-backed QA session.')
+    for flag in ('plan', 'mapping', 'source-build', 'source-environment', 'out'):
+        junit.add_argument('--' + flag, required=True)
+    junit.add_argument('--report', action='append', required=True, help='JUnit XML path; repeat for reports from the same build.')
     args = parser.parse_args()
     try:
         if args.action == 'init':
             write_json(args.out, read_json(Path(__file__).resolve().parents[1] / 'assets/profile.minimal.json'))
             print(f'Wrote {args.out}. Replace starter identity and expectations, then plan command checks or assemble host-tool observations.')
         elif args.action == 'discover':
-            discovered = inventory(args.root)
+            discovered = inventory(args.root, args.test_glob, args.manifest_glob)
             write_json(args.out, discovered)
             print(f'Wrote {args.out}: {len(discovered["manifests"])} manifests and {len(discovered["test_candidates"])} test candidates; inspect them before planning.')
         elif args.action == 'plan':
@@ -448,12 +537,58 @@ def main():
             print(f'Wrote {args.out}/session.md: {counts}; {len(record["coverage"]["not_reached"])} not reached. Use host tools and assemble --base for blocked browser/API checks.')
             outcomes = {r['outcome'] for r in record['results']}
             return 1 if 'fail' in outcomes else 2 if outcomes & {'blocked', 'inconclusive'} or record['coverage']['not_reached'] else 0
+        elif args.action == 'import-junit':
+            plan_data = read_json(args.plan)
+            validate_plan(plan_data)
+            observations, snapshots, stats = prepare_junit_import(
+                plan_data, report_paths=args.report, map_path=args.mapping,
+                build=args.source_build, environment=args.source_environment)
+            record = assemble(plan_data, observations)
+            destination = Path(args.out)
+            destination.mkdir(parents=True, exist_ok=False)
+            for ref, content in snapshots.items():
+                path = destination / ref
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open('xb') as stream:
+                    stream.write(content)
+            write_json(destination / 'observations.json', observations)
+            write_json(destination / 'junit-import.json', stats)
+            write_json(destination / 'session.json', record)
+            print(f'Imported {len(observations)} mapped JUnit observations; '
+                  f'{len(record["coverage"]["not_reached"])} declared checks not reached. '
+                  'Review the record; successful import does not mean the tests passed.')
+        elif args.action == 'audit-evidence':
+            if args.github_summary and not os.environ.get('GITHUB_STEP_SUMMARY'):
+                raise ValueError('--github-summary requires GITHUB_STEP_SUMMARY')
+            result = audit_evidence(load_record(args.record), record_dir=Path(args.record).resolve().parent,
+                                    target_build=args.target_build, evidence_root=args.evidence_root,
+                                    require_digests=args.require_digests)
+            if args.out:
+                write_json(args.out, result)
+            report_text = evidence_summary(result)
+            if args.github_summary:
+                with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a', encoding='utf-8') as stream:
+                    stream.write(report_text + '\n')
+            print(report_text, end='')
+            return 1 if result['blocking_findings'] else 0
         elif args.action == 'validate':
             load_record(args.record)
             print('Valid record')
         else:
             record = load_record(args.record)
-            text = render(record, args.target_build, Path(args.record).resolve().parent, Path(args.out).resolve().parent)
+            record_dir = Path(args.record).resolve().parent
+            if args.control is not None and not args.review_card:
+                raise ValueError('--control requires --review-card')
+            fingerprinted = any('sha256' in item for result in record.get('results', [])
+                                for item in result.get('evidence', []))
+            checked = (audit_evidence(record, record_dir=record_dir, target_build=args.target_build,
+                                     evidence_root=args.evidence_root,
+                                     require_digests=args.require_digests or args.review_card)
+                       if fingerprinted or args.require_digests or args.evidence_root is not None
+                       or args.review_card else None)
+            display_dir = Path(args.out).resolve().parent
+            text = (render_review(record, args.target_build, record_dir, display_dir, checked, args.control)
+                    if args.review_card else render(record, args.target_build, record_dir, display_dir, checked))
             path = Path(args.out); path.parent.mkdir(parents=True, exist_ok=True)
             with path.open('x', encoding='utf-8') as stream:
                 stream.write(text)

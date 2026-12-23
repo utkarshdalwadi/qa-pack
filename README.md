@@ -4,19 +4,28 @@ Give your coding agent a repeatable way to check a change, record what happened,
 
 Start with a short smoke test or fix retest. The skills use your agent's existing browser, terminal, and API tools. An optional Python workbench keeps structured plans and session records; it does not supply browser or mobile drivers.
 
-## Start in your project
+## Choose a target
 
-Clone this repository with authorized GitHub access, then copy the complete skill folders into your project:
+Open the [workflow catalog](docs/catalog-and-pages.md) to tailor a prompt to your system. QA Pack can use any reviewed command-line runner and accept observations from other tools or operators. See [target guidance](skills/qa-session-lead/references/targets.md) for stack discovery, custom scopes, skip codes and required drivers.
+
+Try a Python SQLite rollback and a Node.js worker redelivery check from the repository root. Inspect [the profile](examples/mixed/profile.json) and its two local fixtures first. The external broker check intentionally remains blocked until a real broker is verified.
 
 ```bash
-git clone https://github.com/utkarshdalwadi/qa-pack.git
-cd qa-pack
-mkdir -p /path/to/your-project/.agents/skills
-cp -R skills/qa-session-lead skills/qa-issue-report skills/qa-release-call \
-  /path/to/your-project/.agents/skills/
+python skills/qa-session-lead/scripts/qa.py plan --profile examples/mixed/profile.json --preset release --out .qa/mixed-plan.json
+python skills/qa-session-lead/scripts/qa.py run --plan .qa/mixed-plan.json --execute-reviewed --out .qa/mixed
+python skills/qa-session-lead/scripts/qa.py report .qa/mixed/session.json --target-build mixed-v1 --review-card --out .qa/mixed/card.md
 ```
 
-For Claude Code, use `.claude/skills/` instead. Keep scripts, references, assets, and metadata together. Add `.qa/` and `.qa-agent/` to the target project's `.gitignore` before saving local context or evidence. Keep credentials out of prompts and profiles.
+## Start in your project
+
+Clone this repository with authorized GitHub access. From the checkout, preview and then apply a local installation:
+
+```bash
+python tools/install.py --project "/path/to/your-project" --agent codex
+python tools/install.py --project "/path/to/your-project" --agent codex --apply
+```
+
+Use `claude-code` or `opencode` to target those agents. The [install guide](docs/install.md) covers Windows paths, selected skills, and how the installer handles existing files. Add `.qa/` and `.qa-agent/` to the target project's `.gitignore` before saving evidence. Keep credentials out of prompts and profiles.
 
 Open your agent in the target project and ask:
 
@@ -52,6 +61,10 @@ This is an illustrative handoff, not executed evidence. A passing suite alone do
 | Assess completed release evidence | [qa-release-call](skills/qa-release-call/SKILL.md) | “Review these results for this shipping build and identify remaining conditions.” |
 
 A bug draft does not require a full session. Issue drafting works without a tracker; external writes require an appropriate connected tool and your explicit request. Release calls are recommendations for the declared scope, with human release ownership.
+
+## Verify a QA handoff
+
+Open a [compact review card](docs/evidence-audit.md#start-with-a-review-card) to see the first finding and its matched local evidence before the full matrix. Run the [evidence audit](docs/evidence-audit.md) against a saved session and the expected build. It distinguishes missing or changed evidence from files merely present, and can produce a counts-only GitHub Actions summary. [Import JUnit results](docs/junit-import.md) to start from tests you already run instead of rewriting them. Read the [market scan and roadmap](docs/product-direction-2026-12-19.md) for the product priorities.
 
 ## Try the workbench
 
