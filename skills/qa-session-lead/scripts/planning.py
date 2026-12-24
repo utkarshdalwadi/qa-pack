@@ -5,7 +5,7 @@ from pathlib import Path
 
 from common import now
 from diagnostics import validate_diagnostic_specs
-from records import has_oracle, unique_items, valid_scope
+from records import SCOPES, has_oracle, unique_items, valid_scope
 
 
 PRESETS = {'smoke', 'change', 'retest', 'acceptance', 'exploratory', 'release'}
@@ -27,8 +27,11 @@ def validate_profile(profile):
         for name in ('title', 'oracle', 'scope'):
             if not item.get(name) or (name == 'oracle' and not has_oracle(item[name])):
                 raise ValueError(f'{item["id"]}: requires {name}')
-        if not isinstance(item['title'], str) or not valid_scope(item['scope']):
-            raise ValueError('check title and scope must be strings')
+        if not isinstance(item['title'], str):
+            raise ValueError(f'{item["id"]}: title must be a string')
+        if not valid_scope(item['scope']):
+            raise ValueError(f'{item["id"]}: unknown scope {item["scope"]!r}; use one of '
+                             + ', '.join(sorted(SCOPES)) + ', or custom:<name> in lower case')
         if type(item.get('critical')) is not bool:
             raise ValueError(f'{item["id"]}: critical must be declared true or false')
         if item.get('method') not in ('command', 'browser', 'api', 'directed', 'external'):
