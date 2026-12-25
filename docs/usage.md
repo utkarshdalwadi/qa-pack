@@ -136,7 +136,7 @@ npx skills add . --skill '*' --agent codex claude-code -y --copy
 
 That historical check also recorded Codex CLI **0.146.0** and Claude Code **2.1.221**. These are recorded versions, not current compatibility guarantees. Other hosts remain unverified.
 
-Earlier evaluation summaries and reviews were removed on 2026-12-22 and remain in the repository history. Use the [product direction](product-direction-2026-12-19.md) for present priorities.
+Earlier evaluation summaries and reviews were removed on 2026-12-22 and remain in the repository history.
 
 ## Attach a diagnostic report
 

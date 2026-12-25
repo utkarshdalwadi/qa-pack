@@ -68,7 +68,7 @@ In Claude Code, the optional [done gate](docs/done-gate.md) is a Stop hook that 
 
 ## Verify a QA handoff
 
-Open a [compact review card](docs/evidence-audit.md#start-with-a-review-card) to see the first finding and its matched local evidence before the full matrix. Run the [evidence audit](docs/evidence-audit.md) against a saved session and the expected build. It distinguishes missing or changed evidence from files merely present, and can produce a counts-only GitHub Actions summary. [Import JUnit results](docs/junit-import.md) to start from tests you already run instead of rewriting them. Read the [market scan and roadmap](docs/product-direction-2026-12-19.md) for the product priorities.
+Open a [compact review card](docs/evidence-audit.md#start-with-a-review-card) to see the first finding and its matched local evidence before the full matrix. Run the [evidence audit](docs/evidence-audit.md) against a saved session and the expected build. It distinguishes missing or changed evidence from files merely present, and can produce a counts-only GitHub Actions summary. [Import JUnit results](docs/junit-import.md) to start from tests you already run instead of rewriting them.
 
 ## Try the workbench
 
@@ -82,6 +82,6 @@ Run the repository checks with:
 python -m unittest discover -s tests -v
 ```
 
-The [product direction](docs/product-direction-2026-12-19.md) is the current roadmap. The December pilot notes are in [evals/](evals/). Earlier reviews, validation notes and agent exercises are in the repository history before 2026-12-22.
+The December pilot notes are in [evals/](evals/). Earlier reviews, validation notes and agent exercises are in the repository history before 2026-12-22.
 
 Licensed under [MIT](LICENSE).
